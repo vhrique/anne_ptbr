@@ -1,0 +1,67 @@
+/* Estilo comum dos widgets interativos do livro.
+   As cores seguem uma paleta categórica validada para daltonismo (ordem fixa). */
+.anne-widget {
+  color-scheme: light;
+  --superficie: #ffffff;
+  --superficie-2: #f5f5f5;
+  --borda: #d9d9d9;
+  --texto: #191919;
+  --texto-2: #666666;
+  --grade: #ebebeb;
+  --neutro: #b3b3b3;
+  --serie-1: #257de0;
+  --serie-2: #f47230;
+  --serie-3: #00b894;
+  --serie-4: #f2a600;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 8px 0;
+}
+.anne-widget.escuro {
+  color-scheme: dark;
+  --superficie: #191919;
+  --superficie-2: #262626;
+  --borda: #3d3d3d;
+  --texto: #efefef;
+  --texto-2: #9c9c9c;
+  --grade: #2e2e2e;
+  --neutro: #5c5c5c;
+  --serie-1: #338ced;
+  --serie-2: #e76624;
+  --serie-3: #00a888;
+  --serie-4: #d28e05;
+}
+.anne-widget .titulo { font-weight: 600; margin-bottom: 8px; }
+.anne-widget .controles {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px;
+}
+.anne-widget .grupo { display: inline-flex; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; }
+.anne-widget button {
+  font: inherit; color: var(--texto); background: var(--superficie); border: 0;
+  padding: 4px 10px; cursor: pointer;
+}
+.anne-widget .grupo button + button { border-left: 1px solid var(--borda); }
+.anne-widget button[aria-pressed="true"] { background: var(--superficie-2); font-weight: 600; }
+.anne-widget button.solto { border: 1px solid var(--borda); border-radius: 6px; }
+.anne-widget button:focus-visible { outline: 2px solid var(--serie-1); outline-offset: 1px; }
+.anne-widget label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.anne-widget input[type="range"] { width: 160px; accent-color: var(--serie-1); }
+.anne-widget .chip { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.anne-widget svg { display: block; width: 100%; height: auto; overflow: visible; }
+.anne-widget svg text { fill: var(--texto-2); font-size: 11px; }
+.anne-widget .nota { color: var(--texto-2); font-size: 12.5px; margin-top: 6px; }
+.anne-widget .info { margin-top: 6px; min-height: 1.4em; }
+.anne-widget .dica {
+  position: absolute; pointer-events: none; background: var(--superficie); color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; display: none; z-index: 2;
+}
+.anne-widget table { border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+.anne-widget th, .anne-widget td { padding: 3px 10px; border-bottom: 1px solid var(--grade); text-align: right; }
+.anne-widget th:first-child, .anne-widget td:first-child { text-align: left; }
+.anne-widget .erro { color: var(--texto-2); font-style: italic; }

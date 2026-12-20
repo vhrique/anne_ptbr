@@ -1,0 +1,466 @@
+// Widgets interativos do capítulo de Regularização.
+//
+// Uso na página MyST:
+//   :::{anywidget} ./widgets/regularizacao.mjs
+//   :css: ./widgets/estilo.css
+//   {"tipo": "curvas", "dados": "data/resultados/regularizacao/baseline.json"}
+//   :::
+//
+// Tipos:
+//   "curvas"        curvas reais de treino e validação, lidas de um JSON gerado pelos notebooks
+//   "dropout-rede"  rede pequena em que o Dropout desliga neurônios ao acaso
+//
+// Os JSON são lidos do repositório no GitHub (branch main), que é a mesma fonte do site.
+
+const BASE_DADOS = "https://raw.githubusercontent.com/vhrique/anne_ptbr/main/";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const CORES = ["var(--serie-1)", "var(--serie-2)", "var(--serie-3)", "var(--serie-4)"];
+
+// ------------------------------------------------------------------ utilitários
+
+function h(tag, atributos = {}, ...filhos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(atributos)) {
+    if (k === "texto") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const f of filhos) if (f != null) el.append(f);
+  return el;
+}
+
+function s(tag, atributos = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(atributos)) {
+    if (k === "texto") el.textContent = v;
+    else el.setAttribute(k, v);
+  }
+  return el;
+}
+
+const pct = (v) => (v * 100).toFixed(1).replace(".", ",") + "%";
+const num = (v, d = 3) => v.toFixed(d).replace(".", ",");
+
+// Segue o tema claro/escuro do site (classe "dark" no <html>) ou do sistema.
+function acompanharTema(raiz) {
+  const atualizar = () => {
+    const html = document.documentElement;
+    const escuro =
+      html.classList.contains("dark") ||
+      html.dataset.theme === "dark" ||
+      (!html.classList.contains("light") &&
+        html.dataset.theme !== "light" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    raiz.classList.toggle("escuro", escuro);
+  };
+  atualizar();
+  const obs = new MutationObserver(atualizar);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", atualizar);
+  return () => {
+    obs.disconnect();
+    mq.removeEventListener("change", atualizar);
+  };
+}
+
+function grupoBotoes(opcoes, inicial, aoMudar) {
+  const grupo = h("div", { class: "grupo", role: "group" });
+  const botoes = opcoes.map(([valor, rotulo]) =>
+    h("button", {
+      type: "button",
+      "aria-pressed": String(valor === inicial),
+      texto: rotulo,
+      onclick: () => {
+        botoes.forEach((b) => b.setAttribute("aria-pressed", String(b === botoesPorValor[valor])));
+        aoMudar(valor);
+      },
+    })
+  );
+  const botoesPorValor = Object.fromEntries(opcoes.map(([v], i) => [v, botoes[i]]));
+  grupo.append(...botoes);
+  return grupo;
+}
+
+// ------------------------------------------------------------------ widget: curvas
+
+function widgetCurvas(model, el) {
+  const caminho = model.get("dados");
+  const titulo = model.get("titulo");
+  let metrica = model.get("metrica") ?? "perda";
+
+  const raiz = h("div", { class: "anne-widget" });
+  el.append(raiz);
+  const pararTema = acompanharTema(raiz);
+  if (titulo) raiz.append(h("div", { class: "titulo", texto: titulo }));
+  const corpo = h("div", { class: "erro", texto: "Carregando os resultados…" });
+  raiz.append(corpo);
+
+  fetch(new URL(caminho, model.get("base") ?? BASE_DADOS))
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((dados) => {
+      corpo.remove();
+      montar(dados);
+    })
+    .catch(() => {
+      corpo.textContent =
+        "Os resultados deste experimento ainda não estão disponíveis. Execute o notebook para gerar as curvas.";
+    });
+
+  function montar(dados) {
+    const series = dados.series.map((sr, i) => ({ ...sr, cor: CORES[i % CORES.length], visivel: true }));
+    const epocas = dados.epocas;
+    const unica = series.length === 1;
+
+    // Controles
+    const controles = h("div", { class: "controles" });
+    controles.append(
+      grupoBotoes(
+        [
+          ["perda", "Perda"],
+          ["acc", "Acurácia"],
+        ],
+        metrica,
+        (v) => {
+          metrica = v;
+          desenhar();
+        }
+      )
+    );
+    if (!unica) {
+      for (const sr of series) {
+        const caixa = h("input", { type: "checkbox" });
+        caixa.checked = true;
+        caixa.addEventListener("change", () => {
+          sr.visivel = caixa.checked;
+          desenhar();
+        });
+        controles.append(h("label", {}, caixa, h("span", { class: "chip", style: `background:${sr.cor}` }), sr.nome));
+      }
+    }
+    const botaoTabela = h("button", { type: "button", class: "solto", texto: "Mostrar tabela" });
+    controles.append(botaoTabela);
+    raiz.append(controles);
+
+    // Área do gráfico
+    const area = h("div", { style: "position:relative" });
+    const W = 680, H = 300, M = { t: 12, r: unica ? 80 : 16, b: 36, l: 52 };
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    const dica = h("div", { class: "dica" });
+    area.append(svg, dica);
+    raiz.append(area);
+
+    const legenda = h("div", { class: "nota" });
+    raiz.append(legenda);
+    const tabela = h("div", { style: "display:none; overflow-x:auto" });
+    raiz.append(tabela);
+    botaoTabela.addEventListener("click", () => {
+      const aberta = tabela.style.display !== "none";
+      tabela.style.display = aberta ? "none" : "block";
+      botaoTabela.textContent = aberta ? "Mostrar tabela" : "Esconder tabela";
+    });
+    montarTabela();
+
+    function montarTabela() {
+      const linhas = series.map((sr) => {
+        const vp = sr.val_perda.media;
+        const melhor = vp.indexOf(Math.min(...vp));
+        const ultimo = epocas.length - 1;
+        return h(
+          "tr",
+          {},
+          h("td", { texto: sr.nome }),
+          h("td", { texto: String(epocas[melhor]) }),
+          h("td", { texto: pct(Math.max(...sr.val_acc.media)) }),
+          h("td", { texto: pct(sr.treino_acc.media[ultimo]) }),
+          h("td", { texto: pct(sr.val_acc.media[ultimo]) }),
+          h("td", { texto: pct(sr.treino_acc.media[ultimo] - sr.val_acc.media[ultimo]) })
+        );
+      });
+      tabela.append(
+        h(
+          "table",
+          {},
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              ...["Configuração", "Época da menor perda de val.", "Melhor acurácia de val.", "Acurácia de treino (final)", "Acurácia de val. (final)", "Diferença (final)"].map((t) => h("th", { texto: t }))
+            )
+          ),
+          h("tbody", {}, ...linhas)
+        )
+      );
+    }
+
+    function desenhar() {
+      svg.replaceChildren();
+      const visiveis = series.filter((sr) => sr.visivel);
+      const chaveT = `treino_${metrica}`, chaveV = `val_${metrica}`;
+      let ymax = 0, ymin = Infinity;
+      for (const sr of visiveis)
+        for (const k of [chaveT, chaveV])
+          sr[k].media.forEach((v, i) => {
+            ymax = Math.max(ymax, v + sr[k].desvio[i]);
+            ymin = Math.min(ymin, v - sr[k].desvio[i]);
+          });
+      if (metrica === "acc") {
+        ymin = Math.max(0, Math.floor(ymin * 10) / 10);
+        ymax = 1;
+      } else {
+        ymin = 0;
+        ymax = ymax > 0 ? Math.ceil(ymax * 2) / 2 : 1;
+      }
+      const x = (e) => M.l + ((e - epocas[0]) / (epocas.at(-1) - epocas[0])) * (W - M.l - M.r);
+      const y = (v) => H - M.b - ((v - ymin) / (ymax - ymin)) * (H - M.t - M.b);
+
+      // Grade e eixos
+      const nTicks = 5;
+      for (let i = 0; i <= nTicks; i++) {
+        const v = ymin + ((ymax - ymin) * i) / nTicks;
+        svg.append(s("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grade)" }));
+        svg.append(s("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", texto: metrica === "acc" ? Math.round(v * 100) + "%" : num(v, 1) }));
+      }
+      const passo = epocas.length > 40 ? 10 : 5;
+      for (const e of epocas.filter((e) => e === 1 || e % passo === 0)) {
+        svg.append(s("text", { x: x(e), y: H - M.b + 16, "text-anchor": "middle", texto: e }));
+      }
+      svg.append(s("text", { x: (M.l + W - M.r) / 2, y: H - 2, "text-anchor": "middle", texto: "Época" }));
+
+      // Diferença entre treino e validação (só com uma série)
+      if (unica && visiveis.length) {
+        const sr = visiveis[0];
+        const ida = epocas.map((e, i) => `${x(e)},${y(sr[chaveT].media[i])}`);
+        const volta = epocas.map((e, i) => `${x(e)},${y(sr[chaveV].media[i])}`).reverse();
+        svg.append(s("polygon", { points: [...ida, ...volta].join(" "), fill: sr.cor, opacity: 0.1 }));
+      }
+
+      // Época com menor perda de validação
+      for (const sr of visiveis) {
+        const vp = sr.val_perda.media;
+        const melhor = epocas[vp.indexOf(Math.min(...vp))];
+        svg.append(s("line", { x1: x(melhor), x2: x(melhor), y1: M.t, y2: H - M.b, stroke: sr.cor, "stroke-dasharray": "1 3", "stroke-width": 1.5 }));
+        if (unica) svg.append(s("text", { x: x(melhor) + 4, y: M.t + 10, texto: `menor perda de validação (época ${melhor})` }));
+      }
+
+      // Curvas: validação contínua, treino tracejada; faixa = desvio padrão
+      for (const sr of visiveis) {
+        for (const [k, tracejado] of [[chaveT, true], [chaveV, false]]) {
+          const m = sr[k].media, d = sr[k].desvio;
+          const faixa = [
+            ...epocas.map((e, i) => `${x(e)},${y(m[i] + d[i])}`),
+            ...epocas.map((e, i) => `${x(e)},${y(m[i] - d[i])}`).reverse(),
+          ];
+          svg.append(s("polygon", { points: faixa.join(" "), fill: sr.cor, opacity: 0.12 }));
+          svg.append(
+            s("polyline", {
+              points: epocas.map((e, i) => `${x(e)},${y(m[i])}`).join(" "),
+              fill: "none",
+              stroke: sr.cor,
+              "stroke-width": 2,
+              "stroke-linejoin": "round",
+              "stroke-dasharray": tracejado ? "6 4" : "none",
+            })
+          );
+        }
+      }
+
+      // Rótulos diretos no fim das curvas (com várias séries, a legenda acima identifica as cores)
+      const rotulos = [];
+      if (unica)
+        for (const sr of visiveis)
+          for (const [k, nome] of [[chaveT, "treino"], [chaveV, "validação"]])
+            rotulos.push({ y: y(sr[k].media.at(-1)), texto: nome, cor: sr.cor });
+      rotulos.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < rotulos.length; i++) rotulos[i].y = Math.max(rotulos[i].y, rotulos[i - 1].y + 13);
+      for (const r of rotulos) {
+        svg.append(s("circle", { cx: W - M.r + 6, cy: r.y - 4, r: 3, fill: r.cor }));
+        svg.append(s("text", { x: W - M.r + 12, y: r.y, texto: r.texto }));
+      }
+
+      // Camada de interação: linha vertical e dica
+      const cursor = s("line", { y1: M.t, y2: H - M.b, stroke: "var(--texto-2)", "stroke-width": 1, visibility: "hidden" });
+      svg.append(cursor);
+      const alvo = s("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "transparent" });
+      svg.append(alvo);
+      const mover = (ev) => {
+        const caixa = svg.getBoundingClientRect();
+        const px = ((ev.clientX - caixa.left) / caixa.width) * W;
+        const i = Math.max(0, Math.min(epocas.length - 1, Math.round(((px - M.l) / (W - M.l - M.r)) * (epocas.length - 1))));
+        cursor.setAttribute("x1", x(epocas[i]));
+        cursor.setAttribute("x2", x(epocas[i]));
+        cursor.setAttribute("visibility", "visible");
+        const fmt = metrica === "acc" ? pct : (v) => num(v);
+        dica.replaceChildren(h("div", { style: "font-weight:600", texto: `Época ${epocas[i]}` }));
+        for (const sr of visiveis) {
+          dica.append(
+            h(
+              "div",
+              {},
+              h("span", { class: "chip", style: `background:${sr.cor}; margin-right:6px; vertical-align:middle` }),
+              `${unica ? "" : sr.nome + ": "}treino ${fmt(sr[chaveT].media[i])} · validação ${fmt(sr[chaveV].media[i])}`
+            )
+          );
+        }
+        dica.style.display = "block";
+        const xPx = (x(epocas[i]) / W) * caixa.width;
+        dica.style.left = `${Math.min(xPx + 12, caixa.width - dica.offsetWidth - 4)}px`;
+        dica.style.top = `8px`;
+      };
+      alvo.addEventListener("pointermove", mover);
+      alvo.addEventListener("pointerdown", mover);
+      alvo.addEventListener("pointerleave", () => {
+        cursor.setAttribute("visibility", "hidden");
+        dica.style.display = "none";
+      });
+
+      svg.setAttribute("aria-label", `Curvas de ${metrica === "acc" ? "acurácia" : "perda"} por época, treino e validação`);
+      legenda.textContent =
+        "Linha contínua: validação. Linha tracejada: treino. Faixa clara: desvio padrão entre " +
+        `${dados.config.sementes.length} sementes. ${unica ? "Área sombreada: diferença entre treino e validação. " : ""}` +
+        `Dados: ${dados.descricao} (${dados.ambiente.dispositivo}).`;
+    }
+
+    desenhar();
+  }
+
+  return pararTema;
+}
+
+// ------------------------------------------------------------------ widget: dropout-rede
+
+function widgetDropoutRede(model, el) {
+  const camadas = model.get("camadas") ?? [4, 6, 6, 3];
+  let p = model.get("p") ?? 0.5;
+  let modo = "treino";
+  let mascara = [];
+  let timer = null;
+
+  const raiz = h("div", { class: "anne-widget" });
+  el.append(raiz);
+  const pararTema = acompanharTema(raiz);
+
+  const rotuloP = h("span", { texto: `p = ${num(p, 1)}` });
+  const deslizador = h("input", { type: "range", min: "0", max: "0.9", step: "0.1", value: String(p), "aria-label": "Probabilidade de desligar um neurônio" });
+  deslizador.addEventListener("input", () => {
+    p = Number(deslizador.value);
+    rotuloP.textContent = `p = ${num(p, 1)}`;
+    sortear();
+  });
+  const botaoSortear = h("button", { type: "button", class: "solto", texto: "Nova máscara", onclick: () => sortear() });
+  const botaoAnimar = h("button", { type: "button", class: "solto", "aria-pressed": "false", texto: "Animar" });
+  botaoAnimar.addEventListener("click", () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+      botaoAnimar.textContent = "Animar";
+      botaoAnimar.setAttribute("aria-pressed", "false");
+    } else {
+      timer = setInterval(sortear, 1200);
+      botaoAnimar.textContent = "Parar";
+      botaoAnimar.setAttribute("aria-pressed", "true");
+    }
+  });
+  const grupoModo = grupoBotoes(
+    [
+      ["treino", "Treino"],
+      ["inferencia", "Inferência"],
+    ],
+    modo,
+    (v) => {
+      modo = v;
+      botaoSortear.disabled = v !== "treino";
+      botaoAnimar.disabled = v !== "treino";
+      desenhar();
+    }
+  );
+
+  raiz.append(
+    h("div", { class: "controles" }, grupoModo, h("label", {}, "Probabilidade de desligar", deslizador, rotuloP), botaoSortear, botaoAnimar)
+  );
+
+  const W = 560, H = 280;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Rede neural com Dropout nas camadas ocultas" });
+  raiz.append(svg);
+  const info = h("div", { class: "info" });
+  raiz.append(info);
+  raiz.append(
+    h("div", {
+      class: "nota",
+      texto: "O Dropout só age nas camadas ocultas. Neurônios desligados (cinza) não enviam nem recebem sinal neste passo de treino.",
+    })
+  );
+
+  const posicoes = camadas.map((n, c) =>
+    Array.from({ length: n }, (_, i) => ({ x: 60 + (c * (W - 120)) / (camadas.length - 1), y: H / 2 + (i - (n - 1) / 2) * 40 }))
+  );
+  const ocultas = (c) => c > 0 && c < camadas.length - 1;
+
+  function sortear() {
+    mascara = camadas.map((n, c) => Array.from({ length: n }, () => !ocultas(c) || Math.random() >= p));
+    // Garante pelo menos um neurônio ativo por camada, para a rede continuar conectada
+    mascara.forEach((m, c) => {
+      if (ocultas(c) && !m.some(Boolean)) m[Math.floor(Math.random() * m.length)] = true;
+    });
+    desenhar();
+  }
+
+  function desenhar() {
+    svg.replaceChildren();
+    const ativo = (c, i) => modo === "inferencia" || mascara[c][i];
+    for (let c = 0; c < camadas.length - 1; c++)
+      for (let i = 0; i < camadas[c]; i++)
+        for (let j = 0; j < camadas[c + 1]; j++) {
+          const on = ativo(c, i) && ativo(c + 1, j);
+          const a = posicoes[c][i], b = posicoes[c + 1][j];
+          svg.append(s("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: on ? "var(--serie-1)" : "var(--grade)", "stroke-width": on ? 1.2 : 0.8, opacity: on ? 0.55 : 1 }));
+        }
+    camadas.forEach((n, c) =>
+      posicoes[c].forEach((pt, i) => {
+        const on = ativo(c, i);
+        svg.append(s("circle", { cx: pt.x, cy: pt.y, r: 13, fill: on ? "var(--serie-1)" : "var(--superficie)", stroke: on ? "var(--superficie)" : "var(--neutro)", "stroke-width": 2 }));
+        if (!on) {
+          svg.append(s("line", { x1: pt.x - 6, y1: pt.y - 6, x2: pt.x + 6, y2: pt.y + 6, stroke: "var(--neutro)", "stroke-width": 2 }));
+          svg.append(s("line", { x1: pt.x - 6, y1: pt.y + 6, x2: pt.x + 6, y2: pt.y - 6, stroke: "var(--neutro)", "stroke-width": 2 }));
+        }
+      })
+    );
+    const nomes = camadas.map((_, c) => (c === 0 ? "entrada" : c === camadas.length - 1 ? "saída" : `oculta ${c}`));
+    nomes.forEach((nome, c) => svg.append(s("text", { x: posicoes[c][0].x, y: H - 4, "text-anchor": "middle", texto: nome })));
+
+    const totalOcultos = camadas.filter((_, c) => ocultas(c)).reduce((a, b) => a + b, 0);
+    if (modo === "treino") {
+      const ativos = mascara.filter((_, c) => ocultas(c)).flat().filter(Boolean).length;
+      const escala = p < 1 ? 1 / (1 - p) : Infinity;
+      info.textContent =
+        `Neurônios ocultos ativos: ${ativos} de ${totalOcultos}. ` +
+        `Cada saída ativa é multiplicada por 1/(1 − p) = ${num(escala, 2)}. ` +
+        `Há 2^${totalOcultos} = ${(2 ** totalOcultos).toLocaleString("pt-BR")} sub-redes possíveis.`;
+    } else {
+      info.textContent =
+        "Na inferência, todos os neurônios ficam ativos e não há escala: a rede completa aproxima a média das sub-redes treinadas.";
+    }
+  }
+
+  sortear();
+  return () => {
+    if (timer) clearInterval(timer);
+    pararTema();
+  };
+}
+
+// ------------------------------------------------------------------ ponto de entrada (anywidget)
+
+export default {
+  render({ model, el }) {
+    const tipo = model.get("tipo");
+    if (tipo === "curvas") return widgetCurvas(model, el);
+    if (tipo === "dropout-rede") return widgetDropoutRede(model, el);
+    el.textContent = `Widget desconhecido: ${tipo}`;
+  },
+};
