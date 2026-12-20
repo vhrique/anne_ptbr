@@ -383,9 +383,68 @@ Uma explicação comum é a seguinte. Há muitas formas de acertar o treino. Dec
 O notebook treina o Transformer na soma modular com três valores de weight decay e gera as curvas acima. Em uma GPU, ele leva cerca de 1 hora; para um teste rápido, use menos passos ou uma semente só.
 :::
 
+(label-smoothing)=
 ## Label Smoothing
 
-:::{note} Seção em construção
+Na classificação, o alvo de cada exemplo costuma ser um vetor *one-hot*: 1 na classe certa e 0 nas outras. Para levar a entropia cruzada a zero, a rede tem de dar probabilidade 1 à classe certa, e isso só acontece quando o logit da classe certa fica infinitamente maior que os outros. Assim, a rede é incentivada a aumentar os logits sem limite e a ficar cada vez mais confiante, também nos exemplos de treino que ela já acerta.
+
+O *label smoothing* troca o alvo one-hot por uma versão suavizada. Com $K$ classes e um parâmetro $\varepsilon$, a classe certa recebe $1 - \varepsilon + \varepsilon/K$, e cada uma das outras recebe $\varepsilon/K$ {cite:p}`szegedy2016rethinking`:
+
+$$
+y_k^{\text{LS}} = (1 - \varepsilon) \, y_k + \frac{\varepsilon}{K}
+$$
+
+Com esse alvo, a melhor saída possível não é mais uma probabilidade 1, e os logits param de crescer. {cite:t}`muller2019labelsmoothing` mostraram que o label smoothing deixa as redes mais bem calibradas, e que as representações das classes ficam mais compactas e mais separadas.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "label-smoothing", "titulo": "Alvo com label smoothing", "epsilon": 0.1}
+:::
+
+No PyTorch, basta o argumento `label_smoothing` da entropia cruzada. A implementação à mão mostra o que ele faz:
+
+```{embed} #reg-ls-perda
+```
+
+### Label smoothing na prática
+
+Treinamos a CNN do experimento de referência com quatro valores de $\varepsilon$. O label smoothing só muda a perda do treino. Para comparar as configurações, a perda de validação usa sempre a entropia cruzada comum, com alvos one-hot.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/label_smoothing.json", "metrica": "perda", "titulo": "Efeito do label smoothing (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/label_smoothing_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com quatro valores de $\varepsilon$. Média de 3 sementes.
+:::
+
+A tabela resume o fim do treino (média de 3 sementes). As duas últimas colunas mostram a confiança média da rede (a maior probabilidade da saída) nas imagens de validação que ela acerta e nas que ela erra.
+
+| Configuração | Treino | Validação | Perda de val. | ECE | Confiança nos acertos | Confiança nos erros |
+|---|---|---|---|---|---|---|
+| $\varepsilon = 0$ | 100,0% | 60,2% | 3,37 | 0,319 | 95% | 87% |
+| $\varepsilon = 0{,}05$ | 100,0% | 59,0% | 1,34 | 0,047 | 72% | 51% |
+| $\varepsilon = 0{,}1$ | 100,0% | 59,3% | 1,31 | 0,028 | 66% | 45% |
+| $\varepsilon = 0{,}2$ | 100,0% | 60,4% | 1,32 | 0,110 | 57% | 38% |
+
+O resultado é parecido com o da L2, mas muito mais forte. A acurácia de validação quase não muda (de 59% a 60%), e a rede continua a acertar 100% do treino. Mas, sem label smoothing, a rede erra com 87% de confiança em média, e a perda de validação sobe para 3,37. Com $\varepsilon = 0{,}1$, a perda de validação final cai para 1,31 e o ECE cai de 0,319 para 0,028: a confiança da rede passa a corresponder à sua acurácia real. Com $\varepsilon = 0{,}2$, a rede fica confiante de menos, e o ECE volta a subir.
+
+A figura abaixo mostra a distribuição da confiança nas imagens de validação. Sem label smoothing, a maior parte das previsões tem confiança perto de 100%, mesmo com só 60% de acertos.
+
+:::{figure} figures/regularizacao/label_smoothing_confianca.png
+:width: 80%
+Distribuição da confiança das previsões nas imagens de validação (semente 0), para quatro valores de $\varepsilon$.
+:::
+
+Em aplicações em que a probabilidade da saída é usada para decidir, por exemplo, para rejeitar casos incertos, a calibração é tão importante quanto a acurácia. Mas o label smoothing também tem custos: ele apaga parte da informação sobre quais classes são parecidas, o que prejudica a destilação de conhecimento para um modelo menor {cite:p}`muller2019labelsmoothing`. Valores comuns são $\varepsilon = 0{,}1$ em classificação de imagens e em tradução automática.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/07_label_smoothing.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/07_label_smoothing.ipynb)
+
+O notebook implementa o label smoothing à mão, treina a CNN com quatro valores de $\varepsilon$, mede a calibração e gera as figuras acima.
 :::
 
 (mais-dados)=

@@ -83,6 +83,8 @@ project:
               hidden: true
             - file: notebooks/regularizacao/06_data_augmentation.ipynb
               hidden: true
+            - file: notebooks/regularizacao/07_label_smoothing.ipynb
+              hidden: true
     - file: 03_Paradigmas.md
       children:
         - file: Aprendizagem_Supervisionada.ipynb

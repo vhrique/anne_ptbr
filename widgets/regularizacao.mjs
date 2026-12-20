@@ -11,6 +11,7 @@
 //                   (opcional: "series": [nomes] para mostrar só algumas configurações)
 //   "dropout-rede"  rede pequena em que o Dropout desliga neurônios ao acaso
 //   "augmentation"  imagens do CIFAR-10 com flip, recorte, Cutout e Mixup aleatórios
+//   "label-smoothing" alvo da entropia cruzada para um valor de ε escolhido
 //
 // Os JSON são lidos do repositório no GitHub (branch main), que é a mesma fonte do site.
 
@@ -611,12 +612,69 @@ function widgetAugmentation(model, el) {
   return pararTema;
 }
 
+// ------------------------------------------------------------------ widget: label-smoothing
+
+// Alvo da entropia cruzada com label smoothing: 1 − ε + ε/K na classe certa e ε/K nas outras.
+function widgetLabelSmoothing(model, el) {
+  const titulo = model.get("titulo");
+  const classes = ["avião", "automóvel", "pássaro", "gato", "cervo", "cachorro", "sapo", "cavalo", "navio", "caminhão"];
+  const certa = 3;
+  let epsilon = model.get("epsilon") ?? 0.1;
+
+  const raiz = h("div", { class: "anne-widget" });
+  el.append(raiz);
+  const pararTema = acompanharTema(raiz);
+  if (titulo) raiz.append(h("div", { class: "titulo", texto: titulo }));
+
+  const valor = h("span", { style: "min-width:3.5em; display:inline-block; font-variant-numeric:tabular-nums" });
+  const faixa = h("input", { type: "range", min: "0", max: "0.5", step: "0.01", "aria-label": "Valor de ε" });
+  faixa.value = String(epsilon);
+  faixa.addEventListener("input", () => {
+    epsilon = Number(faixa.value);
+    desenhar();
+  });
+  raiz.append(h("div", { class: "controles" }, h("label", {}, "ε =", faixa, valor)));
+
+  const W = 680, H = 230, M = { t: 18, r: 10, b: 42, l: 46 };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  raiz.append(svg);
+  const nota = h("div", { class: "nota" });
+  raiz.append(nota);
+
+  function desenhar() {
+    svg.replaceChildren();
+    const K = classes.length;
+    const alvo = classes.map((_, i) => (i === certa ? 1 - epsilon + epsilon / K : epsilon / K));
+    const y = (v) => H - M.b - v * (H - M.t - M.b);
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      svg.append(s("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grade)" }));
+      svg.append(s("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", texto: num(v, 2) }));
+    }
+    const larg = (W - M.l - M.r) / K;
+    alvo.forEach((v, i) => {
+      const x = M.l + i * larg + 4;
+      const alt = Math.max(0, H - M.b - y(v));
+      svg.append(s("rect", { x, y: y(v), width: larg - 8, height: alt, rx: 3, fill: i === certa ? "var(--serie-1)" : "var(--serie-2)" }));
+      svg.append(s("text", { x: x + (larg - 8) / 2, y: y(v) - 4, "text-anchor": "middle", texto: num(v, 3) }));
+      svg.append(s("text", { x: x + (larg - 8) / 2, y: H - M.b + 16, "text-anchor": "middle", texto: classes[i] }));
+    });
+    svg.setAttribute("aria-label", `Alvo com label smoothing, ε = ${num(epsilon, 2)}`);
+    valor.textContent = num(epsilon, 2);
+    nota.textContent =
+      `Alvo de uma imagem de gato com K = ${K} classes. A classe certa recebe 1 − ε + ε/K = ${num(alvo[certa], 3)}, ` +
+      `e cada uma das outras recebe ε/K = ${num(epsilon / K, 3)}. Com ε = 0, o alvo é o one-hot comum.`;
+  }
+  desenhar();
+  return pararTema;
+}
+
 export default {
   render({ model, el }) {
     const tipo = model.get("tipo");
     if (tipo === "curvas") return widgetCurvas(model, el);
     if (tipo === "dropout-rede") return widgetDropoutRede(model, el);
     if (tipo === "augmentation") return widgetAugmentation(model, el);
+    if (tipo === "label-smoothing") return widgetLabelSmoothing(model, el);
     el.textContent = `Widget desconhecido: ${tipo}`;
   },
 };
