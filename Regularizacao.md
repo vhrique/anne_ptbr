@@ -142,7 +142,9 @@ As curvas abaixo comparam o treino com quatro valores de $p$. Na versão on-line
 Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com Dropout no classificador, para quatro valores de $p$. Média de 3 sementes.
 :::
 
-Com Dropout, a perda de validação aumenta menos no fim do treino e a diferença entre a acurácia de treino e a de validação diminui. O valor de $p$ controla a força da regularização: um valor muito alto deixa poucos neurônios ativos e a rede passa a ter dificuldade até para ajustar o conjunto de treino.
+Neste experimento, sem Dropout a rede chega a 100% de acurácia de treino e a cerca de 60% de validação, e a menor perda de validação acontece na época 10. Com $p = 0{,}5$, a acurácia de validação final sobe para cerca de 64%. Com $p = 0{,}7$, ela chega a 65%, a acurácia de treino fica abaixo de 94% e a diferença entre treino e validação cai de 40 para 29 pontos percentuais. Quanto maior o $p$, mais tarde acontece a menor perda de validação (época 51 com $p = 0{,}7$): a regularização atrasa o overfitting.
+
+O valor de $p$ controla a força da regularização. Um valor alto demais deixa poucos neurônios ativos em cada passo, e a rede passa a ter dificuldade até para ajustar o conjunto de treino (*underfitting*). O melhor valor depende do tamanho da rede e da quantidade de dados, e é escolhido com o conjunto de validação.
 
 Algumas recomendações práticas:
 

@@ -209,22 +209,20 @@ function widgetCurvas(model, el) {
             ymax = Math.max(ymax, v + sr[k].desvio[i]);
             ymin = Math.min(ymin, v - sr[k].desvio[i]);
           });
-      if (metrica === "acc") {
-        ymin = Math.max(0, Math.floor(ymin * 10) / 10);
-        ymax = 1;
-      } else {
-        ymin = 0;
-        ymax = ymax > 0 ? Math.ceil(ymax * 2) / 2 : 1;
-      }
+      // Escala com passos "redondos" (0,1; 0,2; 0,25; 0,5; 1; 2...)
+      if (metrica === "acc") ymax = 1;
+      ymin = metrica === "acc" ? Math.max(0, ymin) : 0;
+      const bruto = (ymax - ymin) / 5;
+      const passoY = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((p) => p >= bruto) ?? 10;
+      ymin = Math.floor(ymin / passoY) * passoY;
+      ymax = Math.ceil(ymax / passoY - 1e-9) * passoY;
       const x = (e) => M.l + ((e - epocas[0]) / (epocas.at(-1) - epocas[0])) * (W - M.l - M.r);
       const y = (v) => H - M.b - ((v - ymin) / (ymax - ymin)) * (H - M.t - M.b);
 
       // Grade e eixos
-      const nTicks = 5;
-      for (let i = 0; i <= nTicks; i++) {
-        const v = ymin + ((ymax - ymin) * i) / nTicks;
+      for (let v = ymin; v <= ymax + 1e-9; v += passoY) {
         svg.append(s("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grade)" }));
-        svg.append(s("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", texto: metrica === "acc" ? Math.round(v * 100) + "%" : num(v, 1) }));
+        svg.append(s("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", texto: metrica === "acc" ? Math.round(v * 100) + "%" : num(v, passoY < 0.5 ? 2 : 1) }));
       }
       const passo = epocas.length > 40 ? 10 : 5;
       for (const e of epocas.filter((e) => e === 1 || e % passo === 0)) {
