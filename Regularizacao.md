@@ -398,9 +398,71 @@ Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exempl
 
 Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja shortcut learning, acima). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
 
+(data-augmentation)=
 ## Data Augmentation
 
-:::{note} Seção em construção
+Na seção [](#mais-dados), vimos que mais dados é a forma mais simples de regularizar um modelo. A *data augmentation* cria dados novos a partir dos que já existem: ela aplica a cada exemplo de treino transformações que mudam a entrada, mas não mudam o rótulo. Uma foto de gato espelhada na horizontal continua uma foto de gato. A ideia é antiga: {cite:t}`simard2003bestpractices` já usavam distorções elásticas de dígitos manuscritos para treinar CNNs. A revisão de {cite:t}`shorten2019survey` descreve as principais técnicas para imagens.
+
+A cada época, a rede vê uma versão diferente de cada imagem. Assim, fica muito mais difícil decorar os exemplos de treino, e a rede tem de aprender características que não mudam com as transformações. As transformações escolhidas dizem à rede quais mudanças não importam para a tarefa. Por isso, elas dependem do problema: o flip horizontal é bom para fotos de objetos, mas é ruim para reconhecer letras ou números, em que o espelho muda o significado.
+
+As técnicas mais comuns em imagens são:
+
+- **Flip e recorte aleatório:** espelhar a imagem na horizontal e deslocá-la alguns pixels. São as transformações padrão no CIFAR-10.
+- **Mudanças de cor e de geometria:** brilho, contraste, saturação, rotação e escala.
+- **Cutout:** apaga um quadrado em uma posição aleatória da imagem, e a rede tem de reconhecer o objeto mesmo com uma parte escondida {cite:p}`devries2017cutout`.
+- **Mixup:** mistura duas imagens e os seus rótulos com o mesmo peso $\lambda$, sorteado de uma distribuição Beta: $\tilde{x} = \lambda x_i + (1 - \lambda) x_j$ e $\tilde{y} = \lambda y_i + (1 - \lambda) y_j$ {cite:p}`zhang2018mixup`. Ao contrário das outras técnicas, o Mixup também muda o rótulo.
+- **Políticas automáticas:** em vez de escolher as transformações à mão, métodos como o RandAugment sorteiam uma sequência de transformações com uma intensidade comum {cite:p}`cubuk2020randaugment`.
+
+O widget abaixo aplica essas transformações a imagens do CIFAR-10. Clique em "Sortear de novo" para ver outras versões, como acontece em cada época do treino.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "augmentation", "titulo": "Data augmentation em imagens do CIFAR-10"}
+:::
+
+:::{figure} figures/regularizacao/augmentation_exemplos.png
+:class: hidden
+:width: 85%
+Seis imagens de treino do CIFAR-10 (primeira linha) e versões aleatórias com flip e recorte, com Cutout e com Mixup.
+:::
+
+### Data augmentation na prática
+
+Como os dados do experimento já estão na GPU, as transformações são feitas em lotes de tensores. O código abaixo implementa o flip e o recorte (o mesmo efeito de `RandomHorizontalFlip` e `RandomCrop(32, padding=4)` do `torchvision`), o Cutout e o Mixup:
+
+```{embed} #reg-aug-funcoes
+```
+
+Treinamos a CNN do experimento de referência, sem outra regularização, por 100 épocas. As transformações só são aplicadas no treino. As métricas de treino são medidas nas imagens originais.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/data_augmentation.json", "metrica": "acc", "titulo": "Efeito da data augmentation (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/data_augmentation_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN sem augmentation, com flip e recorte, e com Cutout ou Mixup. Média de 3 sementes.
+:::
+
+A data augmentation é a técnica com o maior efeito neste capítulo:
+
+| Configuração | Treino (final) | Validação (final) | Diferença | Menor perda de val. (época) |
+|---|---|---|---|---|
+| Sem augmentation | 100,0% | 59,6% | 40,4 | 1,27 (10) |
+| Flip + recorte | 98,9% | 67,6% | 31,3 | 1,02 (32) |
+| Flip + recorte + Cutout | 96,5% | 67,7% | 28,8 | 1,03 (42) |
+| Flip + recorte + Mixup | 93,5% | 70,5% | 23,0 | 0,89 (98) |
+
+Só o flip e o recorte aumentam a acurácia de validação em 8 pontos percentuais, mais do que o Dropout, a normalização ou a L1 e a L2. Com o Mixup, o ganho chega a 11 pontos, e a menor perda de validação acontece quase no fim do treino: a rede quase não tem overfitting em 100 épocas. Neste experimento, o Cutout reduz a diferença entre treino e validação, mas não aumenta a acurácia final.
+
+Mesmo assim, com 70% de validação, a rede ainda está longe de resolver o problema. A data augmentation cria variações das mesmas 5 mil imagens, mas não cria objetos, fundos ou pontos de vista novos. Ela ajuda muito, mas não substitui dados reais.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/06_data_augmentation.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/06_data_augmentation.ipynb)
+
+O notebook implementa o flip, o recorte, o Cutout e o Mixup na GPU, treina a CNN com cada combinação e gera as curvas acima.
 :::
 
 ## Weight Averaging
