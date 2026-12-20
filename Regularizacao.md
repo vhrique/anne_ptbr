@@ -69,6 +69,7 @@ A diferença em relação ao overfitting é importante:
 
 Por isso, as técnicas clássicas de regularização, como o Dropout e a penalidade L2, não resolvem o shortcut learning. As defesas mais úteis são testar o modelo com dados de outra distribuição, aumentar a diversidade dos dados (por exemplo, com *data augmentation* que muda o fundo ou a cor) e verificar quais partes da entrada a rede usa para decidir. O capítulo de Adaptação de Domínio trata da mudança de distribuição em mais detalhe.
 
+(normalizacao)=
 ## Camadas de Normalização
 
 Camadas de normalização surgiram para estabilizar e acelerar o treinamento de redes profundas. Nas primeiras CNNs, era comum o uso de Local Response Normalization (LRN), que normalizava a ativação de um neurônio considerando seus vizinhos próximos, inspirada em mecanismos biológicos de inibição lateral. Mais tarde, a técnica de Batch Normalization (BatchNorm) se tornou dominante, pois normaliza as ativações de cada camada em um mini-batch, reduzindo o internal covariate shift e permitindo taxas de aprendizado maiores e convergência mais estável.
@@ -129,6 +130,36 @@ Group Normalization: uma amostra e um grupo de canais.
 :::
 
 Por fim, a RMSNorm {cite:p}`zhang2019rmsnorm` simplifica a LayerNorm: ela só divide as ativações pela raiz da média dos quadrados, sem subtrair a média. A RMSNorm é comum em modelos de linguagem grandes.
+
+### Normalização na prática
+
+Para ver o efeito da normalização, colocamos uma camada de normalização depois de cada convolução da CNN do experimento de referência. Em uma camada convolucional, a LayerNorm é uma GroupNorm com um só grupo:
+
+```{embed} #reg-norm-modelo
+```
+
+As curvas abaixo comparam a rede sem normalização com as versões com BatchNorm, LayerNorm e GroupNorm (8 grupos), com os mesmos dados e o mesmo otimizador.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/normalizacao.json", "metrica": "acc", "titulo": "Efeito da normalização (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/normalizacao_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN sem normalização e com BatchNorm, LayerNorm e GroupNorm. Média de 3 sementes.
+:::
+
+Neste experimento, as três normalizações aumentam a acurácia de validação final de cerca de 60% para 64% (LayerNorm e GroupNorm) e 65% (BatchNorm). A maior diferença está na perda de validação: sem normalização, ela sobe de 1,26 para 3,30 depois da época 10, porque a rede fica cada vez mais confiante nos erros. Com normalização, ela sobe só até cerca de 1,8.
+
+Mas a normalização não elimina o overfitting. Todas as versões chegam a 100% de acurácia de treino perto da época 20, e a diferença entre treino e validação continua acima de 30 pontos percentuais. A normalização deixa o treino mais estável, mas com só 5 mil imagens ela não resolve a generalização. A BatchNorm tem um pequeno efeito a mais, porque as estatísticas de cada lote adicionam ruído ao treino; a LayerNorm e a GroupNorm não dependem do lote e não têm esse ruído.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/02_normalizacao.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/02_normalizacao.ipynb)
+
+O notebook treina a CNN sem normalização e com BatchNorm, LayerNorm e GroupNorm, e gera as curvas acima. Ele também gera o experimento que combina BatchNorm e Dropout, na seção [](#dropout).
+:::
 
 (dropout)=
 ## Dropout
@@ -197,7 +228,7 @@ Algumas recomendações práticas:
 
 - Valores comuns são $p = 0{,}5$ em camadas densas e valores menores, como $0{,}1$ a $0{,}2$, em camadas convolucionais ou na entrada.
 - Em camadas convolucionais, os pixels vizinhos de um mapa de características são muito correlacionados, então o Dropout comum tem pouco efeito. Nesses casos, é mais eficaz desligar canais inteiros (`nn.Dropout2d`).
-- Redes com Batch Normalization muitas vezes precisam de pouco ou nenhum Dropout. Em Transformers, o Dropout é aplicado com valores pequenos ($0{,}1$) nas atenções e nas camadas densas.
+- Redes com Batch Normalization muitas vezes precisam de menos Dropout, mas a combinação ainda pode ajudar (veja o experimento abaixo). Em Transformers, o Dropout é aplicado com valores pequenos ($0{,}1$) nas atenções e nas camadas densas.
 - O treino com Dropout precisa de mais épocas, porque cada passo atualiza só uma sub-rede.
 
 :::{tip} Notebook desta seção
@@ -205,6 +236,23 @@ Algumas recomendações práticas:
 
 O notebook implementa o Dropout invertido à mão, treina a CNN com $p \in \{0; 0{,}2; 0{,}5; 0{,}7\}$ e gera as curvas acima.
 :::
+
+### Dropout e normalização juntos
+
+As técnicas de regularização podem ser combinadas. As curvas abaixo comparam a rede sem regularização com Dropout ($p = 0{,}5$), com BatchNorm e com as duas técnicas juntas.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/normalizacao_dropout.json", "metrica": "acc", "titulo": "BatchNorm e Dropout (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/normalizacao_dropout_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN sem regularização, com Dropout, com BatchNorm e com os dois juntos. Média de 3 sementes.
+:::
+
+A combinação tem o melhor resultado: 66,7% de acurácia de validação final, contra 64,4% só com Dropout e 65,2% só com BatchNorm. Ela também tem a menor perda de validação (1,02, na época 30), e a acurácia de treino fica em 98%. Os ganhos não se somam: cada técnica sozinha melhora a validação em 4 a 5 pontos, e as duas juntas, em 7. Mesmo assim, a diferença entre treino e validação continua grande. Com tão poucos dados, a regularização atrasa e reduz o overfitting, mas não substitui [mais dados](#mais-dados).
 
 ## Regularização L1 e L2
 
