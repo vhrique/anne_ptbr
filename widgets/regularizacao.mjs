@@ -8,6 +8,7 @@
 //
 // Tipos:
 //   "curvas"        curvas reais de treino e validação, lidas de um JSON gerado pelos notebooks
+//                   (opcional: "series": [nomes] para mostrar só algumas configurações)
 //   "dropout-rede"  rede pequena em que o Dropout desliga neurônios ao acaso
 //
 // Os JSON são lidos do repositório no GitHub (branch main), que é a mesma fonte do site.
@@ -111,7 +112,10 @@ function widgetCurvas(model, el) {
     });
 
   function montar(dados) {
-    const series = dados.series.map((sr, i) => ({ ...sr, cor: CORES[i % CORES.length], visivel: true }));
+    // A propriedade "series" (lista de nomes) escolhe as configurações mostradas, até 4.
+    const escolha = model.get("series");
+    const lista = escolha ? escolha.map((n) => dados.series.find((sr) => sr.nome === n)).filter(Boolean) : dados.series;
+    const series = lista.map((sr, i) => ({ ...sr, cor: CORES[i % CORES.length], visivel: true }));
     const epocas = dados.epocas;
     const unica = series.length === 1;
     // Eixo horizontal: épocas (padrão) ou outro nome e escala log, definidos no JSON
