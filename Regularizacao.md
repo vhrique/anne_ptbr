@@ -529,7 +529,71 @@ Mesmo assim, com 70% de validação, a rede ainda está longe de resolver o prob
 O notebook implementa o flip, o recorte, o Cutout e o Mixup na GPU, treina a CNN com cada combinação e gera as curvas acima.
 :::
 
+(weight-averaging)=
 ## Weight Averaging
 
-:::{note} Seção em construção
+Durante o treino com gradiente estocástico, os pesos não param em um ponto: eles oscilam em volta de uma região de perda baixa, porque cada lote dá um gradiente um pouco diferente. A ideia do *weight averaging* é usar, no fim, a **média** dos pesos de vários momentos do treino, em vez dos pesos do último passo. A média fica mais perto do centro da região e é menos sensível ao ruído do último lote. A ideia vem da otimização estocástica clássica, com a média de Polyak {cite:p}`polyak1992averaging`.
+
+As duas formas mais comuns são:
+
+- **EMA (*exponential moving average*):** a cada passo, $\bar{\mathbf{w}} \leftarrow \beta \, \bar{\mathbf{w}} + (1 - \beta) \, \mathbf{w}$, com $\beta$ perto de 1 (por exemplo, 0,999). Os pesos recentes têm mais peso. A EMA é usada no professor do *Mean Teacher* {cite:p}`tarvainen2017meanteacher` e é comum no treino de modelos de difusão e de Transformers de visão.
+- **SWA (*stochastic weight averaging*):** depois de uma parte do treino, guarda os pesos no fim de cada época (ou de cada ciclo da taxa de aprendizado) e faz uma média simples. {cite:t}`izmailov2018swa` mostraram que a SWA encontra regiões mais largas da superfície de perda, que generalizam melhor.
+
+A média dos pesos só funciona porque os modelos que entram na média estão na mesma "bacia" da superfície de perda: eles vêm do mesmo treino. A média de duas redes treinadas do zero, com inicializações diferentes, costuma dar uma rede ruim. Uma exceção é o *model soup*, que faz a média de vários modelos ajustados (*fine-tuned*) a partir do mesmo modelo pré-treinado {cite:p}`wortsman2022soups`.
+
+O código abaixo implementa as duas médias. No PyTorch, as duas estão em `torch.optim.swa_utils.AveragedModel`.
+
+```{embed} #reg-wa-medias
+```
+
+### Weight averaging na prática
+
+Treinamos a CNN do experimento de referência com o flip e o recorte da seção anterior, por 100 épocas. As três curvas vêm do mesmo treino: os pesos atuais, a EMA ($\beta = 0{,}999$, atualizada a cada passo) e a SWA (média dos pesos no fim de cada época, a partir da época 50). A média não muda o treino, só os pesos usados na avaliação. Antes da época 50, a curva da SWA é igual à dos pesos atuais.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/weight_averaging.json", "metrica": "acc", "titulo": "Pesos atuais, EMA e SWA (5 mil imagens do CIFAR-10, com flip e recorte)"}
 :::
+
+:::{figure} figures/regularizacao/weight_averaging_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) dos pesos atuais, da EMA e da SWA no mesmo treino. A linha pontilhada marca o início da SWA. Média de 3 sementes.
+:::
+
+| Pesos | Treino (final) | Validação (final) | Perda de val. (final) | Oscilação da val. (últimas 20 épocas) |
+|---|---|---|---|---|
+| Pesos atuais | 99,0% | 68,1% | 1,63 | 0,25 |
+| EMA | 99,4% | 70,0% | 1,16 | 0,09 |
+| SWA | 99,4% | 70,0% | 1,23 | 0,04 |
+
+A última coluna é o desvio padrão da acurácia de validação nas últimas 20 épocas, em pontos percentuais. As duas médias ganham cerca de 2 pontos de validação em relação aos pesos atuais, sem nenhum custo de treino a mais. A perda de validação também fica menor, e a acurácia fica de 3 a 6 vezes mais estável de uma época para a outra.
+
+As curvas mostram também um cuidado com a EMA. No início, ela é muito pior que os pesos atuais, porque a média ainda guarda muito dos pesos aleatórios da inicialização: com $\beta = 0{,}999$, a EMA "lembra" cerca dos últimos 1.000 passos, ou 25 épocas neste experimento. Por isso, a EMA só é útil no fim de treinos longos, e algumas implementações começam com um $\beta$ menor e aumentam o $\beta$ aos poucos.
+
+Como as outras técnicas do capítulo, a média dos pesos não resolve a falta de dados: o treino continua perto de 100%. Mas ela é uma das técnicas mais baratas: não muda o modelo nem o treino e quase sempre melhora um pouco o resultado final.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/08_weight_averaging.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/08_weight_averaging.ipynb)
+
+O notebook implementa a EMA e a SWA à mão, treina a CNN com flip e recorte e avalia as três versões dos pesos a cada época.
+:::
+
+
+## Resumo do capítulo
+
+A tabela abaixo junta os resultados dos experimentos do capítulo. Todos usam as mesmas 5 mil imagens do CIFAR-10 e a mesma validação, mas o número de épocas e alguns detalhes mudam de um experimento para o outro. Por isso, a tabela serve para comparar ordens de grandeza, não para escolher um vencedor.
+
+| Técnica | Acurácia de validação (final) | Efeito principal |
+|---|---|---|
+| Sem regularização | 60% | Referência: 100% no treino e overfitting depois da época 10 |
+| Dropout ($p = 0{,}7$) | 65% | Atrasa o overfitting |
+| BatchNorm | 65% | Treino mais estável |
+| BatchNorm + Dropout | 67% | Os ganhos se somam em parte |
+| L1 e L2 | 57% a 60% | Perda de validação e calibração melhores, pesos esparsos (L1) |
+| Label smoothing | 59% a 60% | Calibração muito melhor |
+| Flip + recorte | 68% | O maior ganho de uma técnica sozinha |
+| Flip + recorte + Mixup | 70% | Quase sem overfitting em 100 épocas |
+| Flip + recorte + EMA ou SWA | 70% | Ganho sem custo de treino; curvas mais estáveis |
+
+Três lições aparecem em todos os experimentos. Primeiro, as técnicas que mudam os **dados** (data augmentation) ajudam mais que as que mudam os pesos ou a perda. Segundo, uma técnica pode melhorar muito a calibração ou a estabilidade sem mudar a acurácia, por isso vale medir mais de uma métrica. Terceiro, com poucos dados, nenhuma regularização chega perto do que mais dados reais dariam: elas reduzem o overfitting, mas não criam informação que não está no conjunto de treino.
