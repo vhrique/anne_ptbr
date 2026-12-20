@@ -283,64 +283,68 @@ Com o gradiente descendente comum, penalidade L2 e weight decay são a mesma coi
 
 ### L1 e L2 na prática
 
-No experimento, a penalidade L1 entra na perda e o weight decay entra no otimizador AdamW:
+Para este experimento, usamos uma CNN com o dobro de canais da linha de base (1,4 milhão de parâmetros), sem Dropout e sem normalização:
+
+```{embed} #reg-l1l2-modelo
+```
+
+O treino usa SGD com momentum e uma taxa de aprendizado com decaimento cosseno, por 80 épocas. Com SGD, o weight decay do otimizador é igual a uma penalidade L2 na perda. A penalidade L1 entra na perda:
 
 ```{embed} #reg-l1l2-treino
 ```
 
-As curvas abaixo mostram a CNN do experimento de referência com quatro valores de weight decay.
+As curvas abaixo mostram quatro dos seis valores de weight decay testados. A diferença aparece na **perda** de validação.
 
 :::{anywidget} ./widgets/regularizacao.mjs
 :css: ./widgets/estilo.css
-{"tipo": "curvas", "dados": "data/resultados/regularizacao/l2.json", "metrica": "acc", "titulo": "Efeito do weight decay (AdamW, 5 mil imagens do CIFAR-10)"}
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/l2.json", "metrica": "perda", "series": ["weight decay 0", "weight decay 1e-3", "weight decay 5e-3", "weight decay 1e-2"], "titulo": "Efeito do weight decay (SGD, 5 mil imagens do CIFAR-10)"}
 :::
 
 :::{figure} figures/regularizacao/l2_curvas.png
 :class: hidden
 :width: 100%
-Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com quatro valores de weight decay no AdamW. Média de 3 sementes.
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com seis valores de weight decay. Média de 3 sementes.
 :::
 
 E estas são as curvas com quatro valores de $\lambda$ para a penalidade L1:
 
 :::{anywidget} ./widgets/regularizacao.mjs
 :css: ./widgets/estilo.css
-{"tipo": "curvas", "dados": "data/resultados/regularizacao/l1.json", "metrica": "acc", "titulo": "Efeito da penalidade L1 (5 mil imagens do CIFAR-10)"}
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/l1.json", "metrica": "perda", "series": ["sem L1", "L1 λ = 1e-5", "L1 λ = 1e-4", "L1 λ = 3e-4"], "titulo": "Efeito da penalidade L1 (SGD, 5 mil imagens do CIFAR-10)"}
 :::
 
 :::{figure} figures/regularizacao/l1_curvas.png
 :class: hidden
 :width: 100%
-Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com quatro valores de $\lambda$ para a penalidade L1. Média de 3 sementes.
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com seis valores de $\lambda$ para a penalidade L1. Média de 3 sementes.
 :::
 
-Os resultados mostram bem o que a L1 e a L2 fazem com os pesos. A tabela resume o fim do treino (média de 3 sementes):
+A tabela resume o fim do treino (média de 3 sementes). A coluna ECE (*expected calibration error*) mede a calibração: a diferença média entre a confiança da rede e a sua acurácia real. Quanto menor o ECE, mais a confiança da rede corresponde à realidade.
 
-| Configuração | Treino (final) | Validação (final) | Norma L2 dos pesos | Pesos com $\lvert w \rvert < 0{,}001$ |
-|---|---|---|---|---|
-| Sem regularização | 100,0% | 59,9% | 27,2 | 3% |
-| Weight decay 0,1 | 98,7% | 58,8% | 24,7 | 4% |
-| Weight decay 1 | 92,9% | 54,8% | 16,8 | 25% |
-| Weight decay 10 | 37,7% | 36,8% | 6,1 | 52% |
-| L1, $\lambda = 10^{-5}$ | 90,0% | 57,0% | 21,3 | 53% |
-| L1, $\lambda = 10^{-4}$ | 100,0% | 59,2% | 15,9 | 80% |
-| L1, $\lambda = 10^{-3}$ | 45,1% | 41,7% | 4,7 | 99% |
+| Configuração | Treino | Validação | Perda de val. | ECE | Norma L2 dos pesos | Pesos com $\lvert w \rvert < 0{,}001$ |
+|---|---|---|---|---|---|---|
+| Sem regularização | 100,0% | 60,5% | 2,65 | 0,295 | 19,9 | 5% |
+| Weight decay $10^{-4}$ | 100,0% | 60,4% | 2,61 | 0,294 | 19,5 | 5% |
+| Weight decay $10^{-3}$ | 100,0% | 60,4% | 2,27 | 0,275 | 17,7 | 6% |
+| Weight decay $5 \cdot 10^{-3}$ | 100,0% | 60,1% | 1,73 | 0,230 | 12,5 | 10% |
+| Weight decay $10^{-2}$ | 100,0% | 59,4% | 1,56 | 0,205 | 10,1 | 17% |
+| L1, $\lambda = 10^{-5}$ | 100,0% | 60,2% | 2,54 | 0,293 | 18,6 | 11% |
+| L1, $\lambda = 3 \cdot 10^{-5}$ | 100,0% | 60,5% | 2,31 | 0,279 | 16,8 | 25% |
+| L1, $\lambda = 10^{-4}$ | 100,0% | 60,1% | 1,90 | 0,250 | 13,3 | 69% |
+| L1, $\lambda = 3 \cdot 10^{-4}$ | 99,4% | 57,2% | 1,98 | 0,256 | 11,2 | 95% |
 
-Com $\lambda = 10^{-4}$, a L1 deixa 80% dos pesos perto de zero e a rede ainda acerta 100% do treino e 59% da validação: a maior parte dos pesos não é necessária. A figura abaixo mostra a distribuição dos pesos da primeira camada densa. A L1 concentra os pesos em zero; a L2 encolhe todos os pesos, mas mantém uma distribuição mais larga.
+Três resultados se destacam:
 
-:::{figure} figures/regularizacao/l1_l2_pesos.png
-:width: 80%
-Distribuição dos pesos da primeira camada densa no fim do treino (semente 0), sem regularização, com weight decay 1 e com L1 ($\lambda = 10^{-4}$). O eixo vertical está em escala logarítmica.
-:::
+- **A acurácia de validação não melhora.** Em todas as configurações, a rede chega a cerca de 100% no treino, e a validação fica entre 57% e 61%. A L1 e a L2 não fazem a rede aprender padrões que ela não consegue tirar de 5 mil imagens.
+- **A perda de validação e a calibração melhoram muito.** Sem regularização, a rede fica cada vez mais confiante nos exemplos de treino, e a perda de validação sobe de cerca de 1,3 para 2,65 com a mesma acurácia: a rede erra com muita confiança. Com weight decay $10^{-2}$, a perda final cai para 1,56 e o ECE cai de 0,295 para 0,205. Pesos menores dão saídas menos extremas e probabilidades mais honestas.
+- **A L1 deixa a rede esparsa.** Com $\lambda = 10^{-4}$, 69% dos pesos ficam perto de zero e a validação cai só 0,4 ponto percentual: a maior parte dos pesos não é necessária. Com $\lambda = 3 \cdot 10^{-4}$, 95% dos pesos ficam perto de zero, e a acurácia começa a cair.
 
-Mas, neste experimento, nem a L1 nem a L2 aumentam a acurácia de validação. Os valores pequenos têm pouco efeito na acurácia. Os valores médios reduzem o crescimento da perda de validação (de 3,4 para cerca de 2,0 a 2,4 no fim do treino), mas a acurácia fica igual ou cai um pouco. Os valores grandes causam *underfitting*: a rede não consegue mais ajustar nem o treino. Algumas sementes também ficam instáveis no fim do treino, com quedas súbitas na acurácia de treino (por exemplo, com L1 e $\lambda = 10^{-5}$).
-
-Esse resultado é comum em redes profundas: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas, e o seu papel é mais o de controlar a escala dos pesos durante a otimização do que o de evitar o overfitting. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
+Em uma primeira versão deste experimento, com a CNN da linha de base e o otimizador AdamW, o resultado foi o mesmo: a acurácia de validação não melhorou, e os valores grandes de weight decay causaram *underfitting*. Esse resultado é comum: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas. O seu efeito mais visível é controlar a escala dos pesos e a confiança da rede. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb)
 
-O notebook treina a CNN com penalidade L1 e com weight decay, mede a norma e a esparsidade dos pesos e gera as curvas e o histograma acima.
+O notebook treina a CNN com penalidade L1 e com weight decay, mede a calibração, a norma e a esparsidade dos pesos, e gera as curvas acima. Ele também gera um histograma dos pesos com e sem regularização.
 :::
 
 (grokking)=
