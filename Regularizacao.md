@@ -15,7 +15,7 @@ Redes profundas conseguem memorizar conjuntos de treino inteiros, mesmo quando o
 
 ### Um experimento de referência
 
-Para ver o overfitting acontecer, treinamos uma CNN pequena com apenas 5 mil imagens do CIFAR-10 {cite:p}`krizhevsky2009cifar` (500 por classe) e usamos as 10 mil imagens de teste como validação. A rede tem cerca de 620 mil parâmetros, mais de 100 vezes o número de imagens de treino, e não usa nenhuma regularização:
+Para ver o overfitting acontecer, treinamos uma CNN pequena com apenas 5 mil imagens do CIFAR-10 {cite:p}`krizhevsky2009cifar` (500 por classe) e usamos as 10 mil imagens de teste como validação. A rede tem cerca de 620 mil parâmetros, mais de 100 vezes o número de imagens de treino, e não usa nenhuma regularização. O conjunto de treino é pequeno de propósito: com poucos dados, o overfitting aparece mais cedo e fica mais fácil de ver (veja [](#mais-dados)).
 
 ```{embed} #reg-modelo
 ```
@@ -220,6 +220,21 @@ Esta seção será escrita no mesmo formato das seções anteriores.
 
 :::{note} Seção em construção
 :::
+
+(mais-dados)=
+## Mais dados
+
+A forma mais simples de regularizar um modelo é treiná-lo com mais dados. Com mais exemplos, fica mais difícil para a rede memorizar cada um, e os padrões que ela aprende têm de valer para uma parte maior da distribuição. Por isso, o mesmo modelo que sofre overfitting com poucos dados pode generalizar bem com muitos.
+
+O experimento de referência deste capítulo usa só 5 mil das 50 mil imagens de treino do CIFAR-10. Com esse tamanho, a rede chega a 100% de acurácia no treino, enquanto a validação para perto de 60%. Todas as técnicas deste capítulo tentam reduzir essa diferença sem aumentar o conjunto de treino.
+
+Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exemplos custa caro. Há três alternativas comuns:
+
+- **Data Augmentation:** cria versões novas dos exemplos que já existem (próxima seção).
+- **Transfer Learning:** começa de um modelo treinado com outro conjunto de dados grande (capítulo de Transfer Learning).
+- **Aprendizagem auto-supervisionada:** usa dados sem rótulos, que são mais baratos de coletar.
+
+Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja shortcut learning, acima). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
 
 ## Data Augmentation
 
