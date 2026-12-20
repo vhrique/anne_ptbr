@@ -114,6 +114,9 @@ function widgetCurvas(model, el) {
     const series = dados.series.map((sr, i) => ({ ...sr, cor: CORES[i % CORES.length], visivel: true }));
     const epocas = dados.epocas;
     const unica = series.length === 1;
+    // Eixo horizontal: épocas (padrão) ou outro nome e escala log, definidos no JSON
+    const eixo = { nome: "Época", escala: "linear", marcar_melhor: true, ...(dados.eixo ?? {}) };
+    const logX = eixo.escala === "log";
 
     // Controles
     const controles = h("div", { class: "controles" });
@@ -190,7 +193,7 @@ function widgetCurvas(model, el) {
             h(
               "tr",
               {},
-              ...["Configuração", "Época da menor perda de val.", "Melhor acurácia de val.", "Acurácia de treino (final)", "Acurácia de val. (final)", "Diferença (final)"].map((t) => h("th", { texto: t }))
+              ...["Configuração", `${eixo.nome} da menor perda de val.`, "Melhor acurácia de val.", "Acurácia de treino (final)", "Acurácia de val. (final)", "Diferença (final)"].map((t) => h("th", { texto: t }))
             )
           ),
           h("tbody", {}, ...linhas)
@@ -216,7 +219,8 @@ function widgetCurvas(model, el) {
       const passoY = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((p) => p >= bruto) ?? 10;
       ymin = Math.floor(ymin / passoY) * passoY;
       ymax = Math.ceil(ymax / passoY - 1e-9) * passoY;
-      const x = (e) => M.l + ((e - epocas[0]) / (epocas.at(-1) - epocas[0])) * (W - M.l - M.r);
+      const tx = (e) => (logX ? Math.log10(e) : e);
+      const x = (e) => M.l + ((tx(e) - tx(epocas[0])) / (tx(epocas.at(-1)) - tx(epocas[0]))) * (W - M.l - M.r);
       const y = (v) => H - M.b - ((v - ymin) / (ymax - ymin)) * (H - M.t - M.b);
 
       // Grade e eixos
@@ -224,11 +228,18 @@ function widgetCurvas(model, el) {
         svg.append(s("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grade)" }));
         svg.append(s("text", { x: M.l - 6, y: y(v) + 4, "text-anchor": "end", texto: metrica === "acc" ? Math.round(v * 100) + "%" : num(v, passoY < 0.5 ? 2 : 1) }));
       }
-      const passo = epocas.length > 40 ? 10 : 5;
-      for (const e of epocas.filter((e) => e === 1 || e % passo === 0)) {
-        svg.append(s("text", { x: x(e), y: H - M.b + 16, "text-anchor": "middle", texto: e }));
+      let marcas;
+      if (logX) {
+        marcas = [];
+        for (let d = 10 ** Math.ceil(Math.log10(epocas[0])); d <= epocas.at(-1); d *= 10) marcas.push(d);
+      } else {
+        const passo = epocas.length > 40 ? 10 : 5;
+        marcas = epocas.filter((e) => e === 1 || e % passo === 0);
       }
-      svg.append(s("text", { x: (M.l + W - M.r) / 2, y: H - 2, "text-anchor": "middle", texto: "Época" }));
+      for (const e of marcas) {
+        svg.append(s("text", { x: x(e), y: H - M.b + 16, "text-anchor": "middle", texto: e.toLocaleString("pt-BR") }));
+      }
+      svg.append(s("text", { x: (M.l + W - M.r) / 2, y: H - 2, "text-anchor": "middle", texto: logX ? `${eixo.nome} (escala log)` : eixo.nome }));
 
       // Diferença entre treino e validação (só com uma série)
       if (unica && visiveis.length) {
@@ -239,11 +250,11 @@ function widgetCurvas(model, el) {
       }
 
       // Época com menor perda de validação
-      for (const sr of visiveis) {
+      for (const sr of eixo.marcar_melhor ? visiveis : []) {
         const vp = sr.val_perda.media;
         const melhor = epocas[vp.indexOf(Math.min(...vp))];
         svg.append(s("line", { x1: x(melhor), x2: x(melhor), y1: M.t, y2: H - M.b, stroke: sr.cor, "stroke-dasharray": "1 3", "stroke-width": 1.5 }));
-        if (unica) svg.append(s("text", { x: x(melhor) + 4, y: M.t + 10, texto: `menor perda de validação (época ${melhor})` }));
+        if (unica) svg.append(s("text", { x: x(melhor) + 4, y: M.t + 10, texto: `menor perda de validação (${eixo.nome.toLowerCase()} ${melhor})` }));
       }
 
       // Curvas: validação contínua, treino tracejada; faixa = desvio padrão
@@ -289,12 +300,13 @@ function widgetCurvas(model, el) {
       const mover = (ev) => {
         const caixa = svg.getBoundingClientRect();
         const px = ((ev.clientX - caixa.left) / caixa.width) * W;
-        const i = Math.max(0, Math.min(epocas.length - 1, Math.round(((px - M.l) / (W - M.l - M.r)) * (epocas.length - 1))));
+        let i = 0;
+        for (let j = 1; j < epocas.length; j++) if (Math.abs(x(epocas[j]) - px) < Math.abs(x(epocas[i]) - px)) i = j;
         cursor.setAttribute("x1", x(epocas[i]));
         cursor.setAttribute("x2", x(epocas[i]));
         cursor.setAttribute("visibility", "visible");
         const fmt = metrica === "acc" ? pct : (v) => num(v);
-        dica.replaceChildren(h("div", { style: "font-weight:600", texto: `Época ${epocas[i]}` }));
+        dica.replaceChildren(h("div", { style: "font-weight:600", texto: `${eixo.nome} ${epocas[i].toLocaleString("pt-BR")}` }));
         for (const sr of visiveis) {
           dica.append(
             h(
@@ -317,7 +329,7 @@ function widgetCurvas(model, el) {
         dica.style.display = "none";
       });
 
-      svg.setAttribute("aria-label", `Curvas de ${metrica === "acc" ? "acurácia" : "perda"} por época, treino e validação`);
+      svg.setAttribute("aria-label", `Curvas de ${metrica === "acc" ? "acurácia" : "perda"} por ${eixo.nome.toLowerCase()}, treino e validação`);
       legenda.textContent =
         "Linha contínua: validação. Linha tracejada: treino. Faixa clara: desvio padrão entre " +
         `${dados.config.sementes.length} sementes. ${unica ? "Área sombreada: diferença entre treino e validação. " : ""}` +
