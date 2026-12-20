@@ -323,21 +323,26 @@ A tabela resume o fim do treino (média de 3 sementes). A coluna ECE (*expected 
 
 | Configuração | Treino | Validação | Perda de val. | ECE | Norma L2 dos pesos | Pesos com $\lvert w \rvert < 0{,}001$ |
 |---|---|---|---|---|---|---|
-| Sem regularização | 100,0% | 60,5% | 2,65 | 0,295 | 19,9 | 5% |
-| Weight decay $10^{-4}$ | 100,0% | 60,4% | 2,61 | 0,294 | 19,5 | 5% |
-| Weight decay $10^{-3}$ | 100,0% | 60,4% | 2,27 | 0,275 | 17,7 | 6% |
-| Weight decay $5 \cdot 10^{-3}$ | 100,0% | 60,1% | 1,73 | 0,230 | 12,5 | 10% |
-| Weight decay $10^{-2}$ | 100,0% | 59,4% | 1,56 | 0,205 | 10,1 | 17% |
-| L1, $\lambda = 10^{-5}$ | 100,0% | 60,2% | 2,54 | 0,293 | 18,6 | 11% |
-| L1, $\lambda = 3 \cdot 10^{-5}$ | 100,0% | 60,5% | 2,31 | 0,279 | 16,8 | 25% |
-| L1, $\lambda = 10^{-4}$ | 100,0% | 60,1% | 1,90 | 0,250 | 13,3 | 69% |
-| L1, $\lambda = 3 \cdot 10^{-4}$ | 99,4% | 57,2% | 1,98 | 0,256 | 11,2 | 95% |
+| Sem regularização | 100,0% | 60,2% | 2,66 | 0,298 | 19,8 | 5% |
+| Weight decay $10^{-4}$ | 100,0% | 60,4% | 2,60 | 0,294 | 19,6 | 5% |
+| Weight decay $10^{-3}$ | 100,0% | 60,3% | 2,27 | 0,278 | 17,7 | 6% |
+| Weight decay $5 \cdot 10^{-3}$ | 100,0% | 59,9% | 1,73 | 0,232 | 12,5 | 10% |
+| Weight decay $10^{-2}$ | 100,0% | 59,5% | 1,56 | 0,204 | 10,1 | 17% |
+| L1, $\lambda = 10^{-5}$ | 100,0% | 60,4% | 2,52 | 0,291 | 18,6 | 11% |
+| L1, $\lambda = 3 \cdot 10^{-5}$ | 100,0% | 60,5% | 2,31 | 0,278 | 16,7 | 25% |
+| L1, $\lambda = 10^{-4}$ | 100,0% | 60,2% | 1,89 | 0,248 | 13,2 | 70% |
+| L1, $\lambda = 3 \cdot 10^{-4}$ | 99,4% | 57,0% | 1,98 | 0,258 | 11,2 | 95% |
 
 Três resultados se destacam:
 
 - **A acurácia de validação não melhora.** Em todas as configurações, a rede chega a cerca de 100% no treino, e a validação fica entre 57% e 61%. A L1 e a L2 não fazem a rede aprender padrões que ela não consegue tirar de 5 mil imagens.
-- **A perda de validação e a calibração melhoram muito.** Sem regularização, a rede fica cada vez mais confiante nos exemplos de treino, e a perda de validação sobe de cerca de 1,3 para 2,65 com a mesma acurácia: a rede erra com muita confiança. Com weight decay $10^{-2}$, a perda final cai para 1,56 e o ECE cai de 0,295 para 0,205. Pesos menores dão saídas menos extremas e probabilidades mais honestas.
-- **A L1 deixa a rede esparsa.** Com $\lambda = 10^{-4}$, 69% dos pesos ficam perto de zero e a validação cai só 0,4 ponto percentual: a maior parte dos pesos não é necessária. Com $\lambda = 3 \cdot 10^{-4}$, 95% dos pesos ficam perto de zero, e a acurácia começa a cair.
+- **A perda de validação e a calibração melhoram muito.** Sem regularização, a rede fica cada vez mais confiante nos exemplos de treino, e a perda de validação sobe de cerca de 1,3 para 2,66 com a mesma acurácia: a rede erra com muita confiança. Com weight decay $10^{-2}$, a perda final cai para 1,56 e o ECE cai de 0,298 para 0,204. Pesos menores dão saídas menos extremas e probabilidades mais honestas.
+- **A L1 deixa a rede esparsa.** Com $\lambda = 10^{-4}$, 70% dos pesos ficam perto de zero e a validação não muda: a maior parte dos pesos não é necessária. A figura abaixo mostra a distribuição dos pesos da primeira camada densa: a L1 concentra os pesos em zero, e a L2 encolhe todos os pesos. Com $\lambda = 3 \cdot 10^{-4}$, 95% dos pesos ficam perto de zero, e a acurácia começa a cair.
+
+:::{figure} figures/regularizacao/l1_l2_pesos.png
+:width: 80%
+Distribuição dos pesos da primeira camada densa no fim do treino (semente 0), sem regularização, com weight decay $10^{-2}$ e com L1 ($\lambda = 10^{-4}$). O eixo vertical está em escala logarítmica.
+:::
 
 Em uma primeira versão deste experimento, com a CNN da linha de base e o otimizador AdamW, o resultado foi o mesmo: a acurácia de validação não melhorou, e os valores grandes de weight decay causaram *underfitting*. Esse resultado é comum: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas. O seu efeito mais visível é controlar a escala dos pesos e a confiança da rede. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
 
