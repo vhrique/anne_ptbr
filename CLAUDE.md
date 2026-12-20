@@ -160,3 +160,17 @@ Each notebook follows a consistent pattern:
 - `## Referências` — references section at the end
 
 Notebooks use Portuguese throughout. Code comments and variable names may be in English.
+
+---
+
+## Novo formato de capítulo (piloto: Regularização)
+
+Desde dezembro de 2026, o capítulo `Regularizacao.md` usa um formato novo, que será levado aos outros capítulos:
+
+- **Página do livro** (`Regularizacao.md`): texto, equações, widgets interativos e trechos de código. O código não é escrito na página: ele vem dos notebooks pequenos com `{embed} #rotulo`.
+- **Notebooks pequenos** (`notebooks/<capitulo>/NN_nome.ipynb`): autocontidos, executáveis no Colab (baixam os dados com `torchvision`). As células embutidas têm um rótulo na primeira linha: `#| label: reg-nome` (rótulos únicos no projeto inteiro, com prefixo do capítulo). Cada seção da página tem um link "Abrir no Colab": `https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/<caminho>.ipynb`.
+- **TOC**: os notebooks pequenos entram como `children` da página com `hidden: true` (para o `{embed}` funcionar sem aparecer no menu). O export do PDF em `myst.yml` tem um `toc:` próprio, igual ao do site mas **sem** os notebooks ocultos. Ao mudar o sumário, atualize os dois.
+- **Widgets** (`widgets/<capitulo>.mjs` + `widgets/estilo.css`): módulos ESM no formato anywidget, usados com a diretiva `:::{anywidget} ./widgets/x.mjs` e `:css: ./widgets/estilo.css`, com as propriedades em JSON no corpo. Os widgets não aparecem no PDF: cada widget é seguido de uma `{figure}` com `:class: hidden` (oculta no site, visível no PDF).
+- **Resultados reais** (`data/resultados/<capitulo>/*.json`) e figuras para o PDF (`figures/<capitulo>/*.png`): gerados pelos próprios notebooks quando a variável de ambiente `ANNE_REPO` aponta para a raiz do repositório. Os widgets leem os JSON de `raw.githubusercontent.com/vhrique/anne_ptbr/main/`.
+- **Treino**: na GPU do autor (WSL Ubuntu + uv), executando os notebooks com `ANNE_REPO` definido e salvando as saídas nos notebooks.
+- **Citações**: entradas em `references.bib`, citadas com `{cite:p}` ou `{cite:t}`. A lista de referências é gerada automaticamente.
