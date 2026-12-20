@@ -48,7 +48,7 @@ O notebook carrega os dados, treina a rede com 3 sementes e gera as curvas acima
 :::
 
 :::{note} Generalização tardia
-A regra "pare quando a validação piorar" funciona na maioria dos casos, mas há exceções. No fenômeno chamado *grokking*, uma rede treinada em tarefas algorítmicas pequenas, como a soma modular, chega a 100% de acurácia de treino e fica muitas épocas sem generalizar. Depois de milhares de passos a mais, a acurácia de validação sobe de repente para perto de 100% {cite:p}`power2022grokking`. Nesses experimentos, o *weight decay* foi o fator que mais acelerou a generalização. Um efeito parecido aparece no *double descent*: quando aumentamos o tamanho do modelo ou o número de épocas, o erro de teste pode piorar e depois melhorar outra vez {cite:p}`nakkiran2019double`. Esses resultados mostram que a relação entre overfitting e generalização em redes profundas ainda não é totalmente entendida.
+A regra "pare quando a validação piorar" funciona na maioria dos casos, mas há exceções. No fenômeno chamado *grokking*, uma rede treinada em tarefas algorítmicas pequenas, como a soma modular, chega a 100% de acurácia de treino e fica muitas épocas sem generalizar. Depois de milhares de passos a mais, a acurácia de validação sobe de repente para perto de 100% {cite:p}`power2022grokking`. Nesses experimentos, o *weight decay* foi o fator que mais acelerou a generalização. Um efeito parecido aparece no *double descent*: quando aumentamos o tamanho do modelo ou o número de épocas, o erro de teste pode piorar e depois melhorar outra vez {cite:p}`nakkiran2019double`. Esses resultados mostram que a relação entre overfitting e generalização em redes profundas ainda não é totalmente entendida. A seção [](#grokking) mostra um experimento de grokking.
 :::
 
 ### Shortcut learning
@@ -254,15 +254,125 @@ Perda de validação (esquerda) e acurácia de treino e de validação (direita)
 
 A combinação tem o melhor resultado: 66,7% de acurácia de validação final, contra 64,4% só com Dropout e 65,2% só com BatchNorm. Ela também tem a menor perda de validação (1,02, na época 30), e a acurácia de treino fica em 98%. Os ganhos não se somam: cada técnica sozinha melhora a validação em 4 a 5 pontos, e as duas juntas, em 7. Mesmo assim, a diferença entre treino e validação continua grande. Com tão poucos dados, a regularização atrasa e reduz o overfitting, mas não substitui [mais dados](#mais-dados).
 
+(l1-l2)=
 ## Regularização L1 e L2
 
-:::{note} Seção em construção
-Esta seção será escrita no mesmo formato das seções anteriores.
-:::
+As regularizações L1 e L2 adicionam à função de perda um termo que penaliza pesos grandes:
+
+$$
+\mathcal{L}_{\text{total}}(\mathbf{w}) = \mathcal{L}_{\text{dados}}(\mathbf{w}) + \lambda \, \Omega(\mathbf{w})
+$$
+
+O hiperparâmetro $\lambda$ controla a força da penalidade. A ideia é preferir, entre as soluções que explicam bem os dados de treino, as que usam pesos menores. Pesos menores dão funções mais suaves, que mudam menos quando a entrada muda um pouco.
 
 ### Regularização L1 (LASSO)
 
+A regularização L1 usa a soma dos valores absolutos dos pesos, $\Omega(\mathbf{w}) = \sum_i |w_i|$. Ela foi proposta para regressão linear com o nome de LASSO {cite:p}`tibshirani1996lasso`. O gradiente da penalidade é $\lambda \, \text{sign}(w_i)$: ele empurra todos os pesos para zero com a mesma força, seja o peso grande ou pequeno. Por isso, a L1 zera muitos pesos e gera modelos **esparsos**. Essa propriedade é útil para selecionar variáveis e para compactar modelos.
+
 ### Regularização L2 (Weight Decay)
+
+A regularização L2 usa a soma dos quadrados dos pesos, $\Omega(\mathbf{w}) = \frac{1}{2}\sum_i w_i^2$. Em regressão linear, ela tem o nome de *ridge regression* {cite:p}`hoerl1970ridge`. O gradiente da penalidade é $\lambda w_i$, proporcional ao próprio peso. Com o gradiente descendente e taxa de aprendizado $\eta$, a atualização fica:
+
+$$
+w_i \leftarrow (1 - \eta \lambda) \, w_i - \eta \, \frac{\partial \mathcal{L}_{\text{dados}}}{\partial w_i}
+$$
+
+A cada passo, o peso é multiplicado por um fator um pouco menor que 1 antes da atualização normal. Por isso, em redes neurais, a regularização L2 tem o nome de *weight decay* {cite:p}`krogh1992weightdecay`. Ao contrário da L1, a L2 encolhe mais os pesos grandes e raramente zera um peso.
+
+Com o gradiente descendente comum, penalidade L2 e weight decay são a mesma coisa. Com otimizadores adaptativos como o Adam, não são: o Adam divide o gradiente da penalidade pela escala dos gradientes, e os pesos com gradientes grandes quase não encolhem. O AdamW resolve isso ao aplicar o weight decay separado do gradiente {cite:p}`loshchilov2019adamw`. Hoje, o AdamW é o otimizador padrão para treinar Transformers.
+
+### L1 e L2 na prática
+
+No experimento, a penalidade L1 entra na perda e o weight decay entra no otimizador AdamW:
+
+```{embed} #reg-l1l2-treino
+```
+
+As curvas abaixo mostram a CNN do experimento de referência com quatro valores de weight decay.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/l2.json", "metrica": "acc", "titulo": "Efeito do weight decay (AdamW, 5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/l2_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com quatro valores de weight decay no AdamW. Média de 3 sementes.
+:::
+
+E estas são as curvas com quatro valores de $\lambda$ para a penalidade L1:
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/l1.json", "metrica": "acc", "titulo": "Efeito da penalidade L1 (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/l1_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com quatro valores de $\lambda$ para a penalidade L1. Média de 3 sementes.
+:::
+
+Os resultados mostram bem o que a L1 e a L2 fazem com os pesos. A tabela resume o fim do treino (média de 3 sementes):
+
+| Configuração | Treino (final) | Validação (final) | Norma L2 dos pesos | Pesos com $\lvert w \rvert < 0{,}001$ |
+|---|---|---|---|---|
+| Sem regularização | 100,0% | 59,9% | 27,2 | 3% |
+| Weight decay 0,1 | 98,7% | 58,8% | 24,7 | 4% |
+| Weight decay 1 | 92,9% | 54,8% | 16,8 | 25% |
+| Weight decay 10 | 37,7% | 36,8% | 6,1 | 52% |
+| L1, $\lambda = 10^{-5}$ | 90,0% | 57,0% | 21,3 | 53% |
+| L1, $\lambda = 10^{-4}$ | 100,0% | 59,2% | 15,9 | 80% |
+| L1, $\lambda = 10^{-3}$ | 45,1% | 41,7% | 4,7 | 99% |
+
+Com $\lambda = 10^{-4}$, a L1 deixa 80% dos pesos perto de zero e a rede ainda acerta 100% do treino e 59% da validação: a maior parte dos pesos não é necessária. A figura abaixo mostra a distribuição dos pesos da primeira camada densa. A L1 concentra os pesos em zero; a L2 encolhe todos os pesos, mas mantém uma distribuição mais larga.
+
+:::{figure} figures/regularizacao/l1_l2_pesos.png
+:width: 80%
+Distribuição dos pesos da primeira camada densa no fim do treino (semente 0), sem regularização, com weight decay 1 e com L1 ($\lambda = 10^{-4}$). O eixo vertical está em escala logarítmica.
+:::
+
+Mas, neste experimento, nem a L1 nem a L2 aumentam a acurácia de validação. Os valores pequenos têm pouco efeito na acurácia. Os valores médios reduzem o crescimento da perda de validação (de 3,4 para cerca de 2,0 a 2,4 no fim do treino), mas a acurácia fica igual ou cai um pouco. Os valores grandes causam *underfitting*: a rede não consegue mais ajustar nem o treino. Algumas sementes também ficam instáveis no fim do treino, com quedas súbitas na acurácia de treino (por exemplo, com L1 e $\lambda = 10^{-5}$).
+
+Esse resultado é comum em redes profundas: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas, e o seu papel é mais o de controlar a escala dos pesos durante a otimização do que o de evitar o overfitting. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb)
+
+O notebook treina a CNN com penalidade L1 e com weight decay, mede a norma e a esparsidade dos pesos e gera as curvas e o histograma acima.
+:::
+
+(grokking)=
+### Weight decay e grokking
+
+No quadro "Generalização tardia", no início do capítulo, vimos que uma rede pode generalizar muito depois de decorar o treino. Para ver isso acontecer, usamos a tarefa do artigo original {cite:p}`power2022grokking`: a soma módulo 97. A rede recebe dois números $a$ e $b$ e deve prever $(a + b) \bmod 97$. Usamos 30% dos 9.409 pares possíveis para treino e o resto para validação. A rede só acerta a validação se aprender a regra da soma, porque ela nunca vê esses pares no treino.
+
+```{embed} #reg-grok-dados
+```
+
+O modelo é um Transformer de uma camada, treinado com AdamW e o lote completo, por 30 mil passos. Comparamos três valores de weight decay. O eixo horizontal está em escala logarítmica.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/grokking.json", "metrica": "acc", "titulo": "Grokking na soma módulo 97"}
+:::
+
+:::{figure} figures/regularizacao/grokking_curvas.png
+:class: hidden
+:width: 100%
+Acurácia de treino (tracejada) e de validação (contínua) de um Transformer de uma camada na soma módulo 97, para três valores de weight decay. Média de 3 sementes. O eixo horizontal está em escala logarítmica.
+:::
+
+Nas três configurações, a rede decora o treino em cerca de 200 passos e a acurácia de validação para perto de 30%. Sem weight decay, ou com weight decay 0,3, a validação fica perto de 30% até o fim dos 30 mil passos. Com weight decay 1, a acurácia de validação começa a subir perto do passo 8 mil e passa de 99% perto do passo 14 mil: cerca de 70 vezes depois de a rede decorar o treino. No fim, uma das sementes tem uma queda súbita, e a média da validação cai para 97%. Quedas desse tipo também aparecem na acurácia de treino das configurações com weight decay.
+
+Uma explicação comum é a seguinte. Há muitas formas de acertar o treino. Decorar os pares exige pesos grandes, e uma solução que usa a estrutura da soma modular exige pesos menores. O weight decay puxa a rede, aos poucos, da primeira solução para a segunda. Esse experimento mostra também por que a parada antecipada pode enganar: aqui, ela pararia o treino perto do passo 200, muito antes da generalização.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/05_grokking.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/05_grokking.ipynb)
+
+O notebook treina o Transformer na soma modular com três valores de weight decay e gera as curvas acima. Em uma GPU, ele leva cerca de 1 hora; para um teste rápido, use menos passos ou uma semente só.
+:::
 
 ## Label Smoothing
 

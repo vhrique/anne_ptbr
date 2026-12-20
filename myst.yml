@@ -77,6 +77,10 @@ project:
               hidden: true
             - file: notebooks/regularizacao/03_dropout.ipynb
               hidden: true
+            - file: notebooks/regularizacao/04_l1_l2.ipynb
+              hidden: true
+            - file: notebooks/regularizacao/05_grokking.ipynb
+              hidden: true
     - file: 03_Paradigmas.md
       children:
         - file: Aprendizagem_Supervisionada.ipynb
