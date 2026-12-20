@@ -10,6 +10,7 @@
 //   "curvas"        curvas reais de treino e validação, lidas de um JSON gerado pelos notebooks
 //                   (opcional: "series": [nomes] para mostrar só algumas configurações)
 //   "dropout-rede"  rede pequena em que o Dropout desliga neurônios ao acaso
+//   "augmentation"  imagens do CIFAR-10 com flip, recorte, Cutout e Mixup aleatórios
 //
 // Os JSON são lidos do repositório no GitHub (branch main), que é a mesma fonte do site.
 
@@ -470,11 +471,152 @@ function widgetDropoutRede(model, el) {
 
 // ------------------------------------------------------------------ ponto de entrada (anywidget)
 
+// ------------------------------------------------------------------ widget: augmentation
+
+// Imagens do CIFAR-10 com transformações aleatórias, como no treino com data augmentation.
+function widgetAugmentation(model, el) {
+  const caminho = model.get("dados") ?? "data/resultados/regularizacao/amostras_cifar.json";
+  const titulo = model.get("titulo");
+  const N = 6, LADO = 32, ESCALA = 3;
+  const CINZA = "rgb(125,123,114)"; // cor média do CIFAR-10: o zero depois da normalização
+  const tr = { airplane: "avião", automobile: "automóvel", bird: "pássaro", cat: "gato", deer: "cervo", dog: "cachorro", frog: "sapo", horse: "cavalo", ship: "navio", truck: "caminhão" };
+
+  const raiz = h("div", { class: "anne-widget" });
+  el.append(raiz);
+  const pararTema = acompanharTema(raiz);
+  if (titulo) raiz.append(h("div", { class: "titulo", texto: titulo }));
+  const corpo = h("div", { class: "erro", texto: "Carregando as imagens…" });
+  raiz.append(corpo);
+
+  const opcoes = { flip: true, recorte: true, cutout: false, mixup: false };
+
+  fetch(new URL(caminho, model.get("base") ?? BASE_DADOS))
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((dados) =>
+      Promise.all(
+        dados.imagens.map(
+          (im) =>
+            new Promise((ok, falha) => {
+              const img = new Image();
+              img.onload = () => ok({ img, classe: tr[im.classe] ?? im.classe });
+              img.onerror = falha;
+              img.src = im.png;
+            })
+        )
+      )
+    )
+    .then((imagens) => {
+      corpo.remove();
+      montar(imagens);
+    })
+    .catch(() => {
+      corpo.textContent = "As imagens de exemplo ainda não estão disponíveis.";
+    });
+
+  function montar(imagens) {
+    const controles = h("div", { class: "controles" });
+    for (const [chave, rotulo] of [["flip", "Flip horizontal"], ["recorte", "Recorte (até 4 px)"], ["cutout", "Cutout (16×16)"], ["mixup", "Mixup"]]) {
+      const caixa = h("input", { type: "checkbox" });
+      caixa.checked = opcoes[chave];
+      caixa.addEventListener("change", () => {
+        opcoes[chave] = caixa.checked;
+        desenhar();
+      });
+      controles.append(h("label", {}, caixa, rotulo));
+    }
+    controles.append(h("button", { type: "button", class: "solto", texto: "Sortear de novo", onclick: () => desenhar() }));
+    raiz.append(controles);
+
+    const grade = h("div", { style: `display:grid; grid-template-columns:auto repeat(${N}, 1fr); gap:6px; align-items:center` });
+    raiz.append(grade);
+    const telas = { original: [], aumentada: [] };
+    const legendas = [];
+    for (const linha of ["original", "aumentada"]) {
+      grade.append(h("div", { class: "nota", style: "margin:0", texto: linha === "original" ? "Original" : "Aumentada" }));
+      for (let i = 0; i < N; i++) {
+        const c = h("canvas", { width: LADO * ESCALA, height: LADO * ESCALA, style: "width:100%; max-width:96px; image-rendering:pixelated; border-radius:4px" });
+        const celula = h("div", { style: "display:flex; flex-direction:column; align-items:center; gap:2px" }, c);
+        if (linha === "aumentada") {
+          const leg = h("div", { class: "nota", style: "margin:0; font-size:11px; text-align:center; min-height:2.6em" });
+          celula.append(leg);
+          legendas.push(leg);
+        }
+        telas[linha].push(c);
+        grade.append(celula);
+      }
+    }
+    const nota = h("div", { class: "nota" });
+    nota.textContent =
+      "A cada época, a rede vê uma versão nova de cada imagem. O rótulo continua o mesmo, exceto no Mixup, em que o rótulo também é misturado. " +
+      "As áreas cinzas têm a cor média do conjunto de dados.";
+    raiz.append(nota);
+
+    const aux = document.createElement("canvas");
+    aux.width = aux.height = LADO;
+    const cx = aux.getContext("2d");
+
+    function ampliar(destino) {
+      const g = destino.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, destino.width, destino.height);
+      g.drawImage(aux, 0, 0, destino.width, destino.height);
+    }
+
+    function desenhar() {
+      for (let i = 0; i < N; i++) {
+        const { img, classe } = imagens[i];
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        cx.globalAlpha = 1;
+        cx.drawImage(img, 0, 0);
+        ampliar(telas.original[i]);
+
+        // Augmentation
+        cx.fillStyle = CINZA;
+        cx.fillRect(0, 0, LADO, LADO);
+        const espelhar = opcoes.flip && Math.random() < 0.5;
+        const dx = opcoes.recorte ? Math.floor(Math.random() * 9) - 4 : 0;
+        const dy = opcoes.recorte ? Math.floor(Math.random() * 9) - 4 : 0;
+        const desenharImagem = (im) => {
+          cx.save();
+          if (espelhar) cx.setTransform(-1, 0, 0, 1, LADO, 0);
+          cx.drawImage(im, espelhar ? -dx : dx, dy);
+          cx.restore();
+        };
+        desenharImagem(img);
+        let texto = classe;
+        if (opcoes.mixup) {
+          let j = Math.floor(Math.random() * (imagens.length - 1));
+          if (j >= i) j += 1;
+          const peso = Math.random(); // Beta(1, 1) é a distribuição uniforme
+          cx.globalAlpha = 1 - peso;
+          desenharImagem(imagens[j].img);
+          cx.globalAlpha = 1;
+          texto = `${Math.round(peso * 100)}% ${classe} + ${Math.round((1 - peso) * 100)}% ${imagens[j].classe}`;
+        }
+        if (opcoes.cutout) {
+          const cy = Math.floor(Math.random() * LADO), cxp = Math.floor(Math.random() * LADO);
+          cx.fillStyle = CINZA;
+          cx.fillRect(cxp - 8, cy - 8, 16, 16);
+        }
+        ampliar(telas.aumentada[i]);
+        legendas[i].textContent = texto;
+      }
+    }
+    desenhar();
+  }
+
+  return pararTema;
+}
+
 export default {
   render({ model, el }) {
     const tipo = model.get("tipo");
     if (tipo === "curvas") return widgetCurvas(model, el);
     if (tipo === "dropout-rede") return widgetDropoutRede(model, el);
+    if (tipo === "augmentation") return widgetAugmentation(model, el);
     el.textContent = `Widget desconhecido: ${tipo}`;
   },
 };
