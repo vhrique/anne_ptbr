@@ -323,21 +323,26 @@ A tabela resume o fim do treino (média de 3 sementes). A coluna ECE (*expected 
 
 | Configuração | Treino | Validação | Perda de val. | ECE | Norma L2 dos pesos | Pesos com $\lvert w \rvert < 0{,}001$ |
 |---|---|---|---|---|---|---|
-| Sem regularização | 100,0% | 60,5% | 2,65 | 0,295 | 19,9 | 5% |
-| Weight decay $10^{-4}$ | 100,0% | 60,4% | 2,61 | 0,294 | 19,5 | 5% |
-| Weight decay $10^{-3}$ | 100,0% | 60,4% | 2,27 | 0,275 | 17,7 | 6% |
-| Weight decay $5 \cdot 10^{-3}$ | 100,0% | 60,1% | 1,73 | 0,230 | 12,5 | 10% |
-| Weight decay $10^{-2}$ | 100,0% | 59,4% | 1,56 | 0,205 | 10,1 | 17% |
-| L1, $\lambda = 10^{-5}$ | 100,0% | 60,2% | 2,54 | 0,293 | 18,6 | 11% |
-| L1, $\lambda = 3 \cdot 10^{-5}$ | 100,0% | 60,5% | 2,31 | 0,279 | 16,8 | 25% |
-| L1, $\lambda = 10^{-4}$ | 100,0% | 60,1% | 1,90 | 0,250 | 13,3 | 69% |
-| L1, $\lambda = 3 \cdot 10^{-4}$ | 99,4% | 57,2% | 1,98 | 0,256 | 11,2 | 95% |
+| Sem regularização | 100,0% | 60,2% | 2,66 | 0,298 | 19,8 | 5% |
+| Weight decay $10^{-4}$ | 100,0% | 60,4% | 2,60 | 0,294 | 19,6 | 5% |
+| Weight decay $10^{-3}$ | 100,0% | 60,3% | 2,27 | 0,278 | 17,7 | 6% |
+| Weight decay $5 \cdot 10^{-3}$ | 100,0% | 59,9% | 1,73 | 0,232 | 12,5 | 10% |
+| Weight decay $10^{-2}$ | 100,0% | 59,5% | 1,56 | 0,204 | 10,1 | 17% |
+| L1, $\lambda = 10^{-5}$ | 100,0% | 60,4% | 2,52 | 0,291 | 18,6 | 11% |
+| L1, $\lambda = 3 \cdot 10^{-5}$ | 100,0% | 60,5% | 2,31 | 0,278 | 16,7 | 25% |
+| L1, $\lambda = 10^{-4}$ | 100,0% | 60,2% | 1,89 | 0,248 | 13,2 | 70% |
+| L1, $\lambda = 3 \cdot 10^{-4}$ | 99,4% | 57,0% | 1,98 | 0,258 | 11,2 | 95% |
 
 Três resultados se destacam:
 
 - **A acurácia de validação não melhora.** Em todas as configurações, a rede chega a cerca de 100% no treino, e a validação fica entre 57% e 61%. A L1 e a L2 não fazem a rede aprender padrões que ela não consegue tirar de 5 mil imagens.
-- **A perda de validação e a calibração melhoram muito.** Sem regularização, a rede fica cada vez mais confiante nos exemplos de treino, e a perda de validação sobe de cerca de 1,3 para 2,65 com a mesma acurácia: a rede erra com muita confiança. Com weight decay $10^{-2}$, a perda final cai para 1,56 e o ECE cai de 0,295 para 0,205. Pesos menores dão saídas menos extremas e probabilidades mais honestas.
-- **A L1 deixa a rede esparsa.** Com $\lambda = 10^{-4}$, 69% dos pesos ficam perto de zero e a validação cai só 0,4 ponto percentual: a maior parte dos pesos não é necessária. Com $\lambda = 3 \cdot 10^{-4}$, 95% dos pesos ficam perto de zero, e a acurácia começa a cair.
+- **A perda de validação e a calibração melhoram muito.** Sem regularização, a rede fica cada vez mais confiante nos exemplos de treino, e a perda de validação sobe de cerca de 1,3 para 2,66 com a mesma acurácia: a rede erra com muita confiança. Com weight decay $10^{-2}$, a perda final cai para 1,56 e o ECE cai de 0,298 para 0,204. Pesos menores dão saídas menos extremas e probabilidades mais honestas.
+- **A L1 deixa a rede esparsa.** Com $\lambda = 10^{-4}$, 70% dos pesos ficam perto de zero e a validação não muda: a maior parte dos pesos não é necessária. A figura abaixo mostra a distribuição dos pesos da primeira camada densa: a L1 concentra os pesos em zero, e a L2 encolhe todos os pesos. Com $\lambda = 3 \cdot 10^{-4}$, 95% dos pesos ficam perto de zero, e a acurácia começa a cair.
+
+:::{figure} figures/regularizacao/l1_l2_pesos.png
+:width: 80%
+Distribuição dos pesos da primeira camada densa no fim do treino (semente 0), sem regularização, com weight decay $10^{-2}$ e com L1 ($\lambda = 10^{-4}$). O eixo vertical está em escala logarítmica.
+:::
 
 Em uma primeira versão deste experimento, com a CNN da linha de base e o otimizador AdamW, o resultado foi o mesmo: a acurácia de validação não melhorou, e os valores grandes de weight decay causaram *underfitting*. Esse resultado é comum: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas. O seu efeito mais visível é controlar a escala dos pesos e a confiança da rede. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
 
@@ -398,9 +403,71 @@ Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exempl
 
 Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja shortcut learning, acima). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
 
+(data-augmentation)=
 ## Data Augmentation
 
-:::{note} Seção em construção
+Na seção [](#mais-dados), vimos que mais dados é a forma mais simples de regularizar um modelo. A *data augmentation* cria dados novos a partir dos que já existem: ela aplica a cada exemplo de treino transformações que mudam a entrada, mas não mudam o rótulo. Uma foto de gato espelhada na horizontal continua uma foto de gato. A ideia é antiga: {cite:t}`simard2003bestpractices` já usavam distorções elásticas de dígitos manuscritos para treinar CNNs. A revisão de {cite:t}`shorten2019survey` descreve as principais técnicas para imagens.
+
+A cada época, a rede vê uma versão diferente de cada imagem. Assim, fica muito mais difícil decorar os exemplos de treino, e a rede tem de aprender características que não mudam com as transformações. As transformações escolhidas dizem à rede quais mudanças não importam para a tarefa. Por isso, elas dependem do problema: o flip horizontal é bom para fotos de objetos, mas é ruim para reconhecer letras ou números, em que o espelho muda o significado.
+
+As técnicas mais comuns em imagens são:
+
+- **Flip e recorte aleatório:** espelhar a imagem na horizontal e deslocá-la alguns pixels. São as transformações padrão no CIFAR-10.
+- **Mudanças de cor e de geometria:** brilho, contraste, saturação, rotação e escala.
+- **Cutout:** apaga um quadrado em uma posição aleatória da imagem, e a rede tem de reconhecer o objeto mesmo com uma parte escondida {cite:p}`devries2017cutout`.
+- **Mixup:** mistura duas imagens e os seus rótulos com o mesmo peso $\lambda$, sorteado de uma distribuição Beta: $\tilde{x} = \lambda x_i + (1 - \lambda) x_j$ e $\tilde{y} = \lambda y_i + (1 - \lambda) y_j$ {cite:p}`zhang2018mixup`. Ao contrário das outras técnicas, o Mixup também muda o rótulo.
+- **Políticas automáticas:** em vez de escolher as transformações à mão, métodos como o RandAugment sorteiam uma sequência de transformações com uma intensidade comum {cite:p}`cubuk2020randaugment`.
+
+O widget abaixo aplica essas transformações a imagens do CIFAR-10. Clique em "Sortear de novo" para ver outras versões, como acontece em cada época do treino.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "augmentation", "titulo": "Data augmentation em imagens do CIFAR-10"}
+:::
+
+:::{figure} figures/regularizacao/augmentation_exemplos.png
+:class: hidden
+:width: 85%
+Seis imagens de treino do CIFAR-10 (primeira linha) e versões aleatórias com flip e recorte, com Cutout e com Mixup.
+:::
+
+### Data augmentation na prática
+
+Como os dados do experimento já estão na GPU, as transformações são feitas em lotes de tensores. O código abaixo implementa o flip e o recorte (o mesmo efeito de `RandomHorizontalFlip` e `RandomCrop(32, padding=4)` do `torchvision`), o Cutout e o Mixup:
+
+```{embed} #reg-aug-funcoes
+```
+
+Treinamos a CNN do experimento de referência, sem outra regularização, por 100 épocas. As transformações só são aplicadas no treino. As métricas de treino são medidas nas imagens originais.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/regularizacao/data_augmentation.json", "metrica": "acc", "titulo": "Efeito da data augmentation (5 mil imagens do CIFAR-10)"}
+:::
+
+:::{figure} figures/regularizacao/data_augmentation_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN sem augmentation, com flip e recorte, e com Cutout ou Mixup. Média de 3 sementes.
+:::
+
+A data augmentation é a técnica com o maior efeito neste capítulo:
+
+| Configuração | Treino (final) | Validação (final) | Diferença | Menor perda de val. (época) |
+|---|---|---|---|---|
+| Sem augmentation | 100,0% | 59,6% | 40,4 | 1,27 (10) |
+| Flip + recorte | 98,9% | 67,6% | 31,3 | 1,02 (32) |
+| Flip + recorte + Cutout | 96,5% | 67,7% | 28,8 | 1,03 (42) |
+| Flip + recorte + Mixup | 93,5% | 70,5% | 23,0 | 0,89 (98) |
+
+Só o flip e o recorte aumentam a acurácia de validação em 8 pontos percentuais, mais do que o Dropout, a normalização ou a L1 e a L2. Com o Mixup, o ganho chega a 11 pontos, e a menor perda de validação acontece quase no fim do treino: a rede quase não tem overfitting em 100 épocas. Neste experimento, o Cutout reduz a diferença entre treino e validação, mas não aumenta a acurácia final.
+
+Mesmo assim, com 70% de validação, a rede ainda está longe de resolver o problema. A data augmentation cria variações das mesmas 5 mil imagens, mas não cria objetos, fundos ou pontos de vista novos. Ela ajuda muito, mas não substitui dados reais.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/06_data_augmentation.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/06_data_augmentation.ipynb)
+
+O notebook implementa o flip, o recorte, o Cutout e o Mixup na GPU, treina a CNN com cada combinação e gera as curvas acima.
 :::
 
 ## Weight Averaging
