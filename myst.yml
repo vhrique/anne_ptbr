@@ -73,6 +73,8 @@ project:
             # Notebooks pequenos: ocultos no menu, servem de fonte para os {embed} da página
             - file: notebooks/regularizacao/01_baseline.ipynb
               hidden: true
+            - file: notebooks/regularizacao/02_normalizacao.ipynb
+              hidden: true
             - file: notebooks/regularizacao/03_dropout.ipynb
               hidden: true
     - file: 03_Paradigmas.md
