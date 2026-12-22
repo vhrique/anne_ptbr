@@ -51,7 +51,7 @@ anne_ptbr/
 │   ├── Aprendizagem_Joint_Embedding.ipynb
 │   ├── Aprendizagem_Multitarefas.ipynb
 │   ├── Modelos_Multimodais.ipynb
-│   ├── Transfer_Learning.ipynb                   # 5. Aspectos
+│   ├── Transfer_Learning.ipynb                   # 5. Aspectos (transfer learning, fine-tuning, LoRA)
 │   ├── Reducao_Modelos.ipynb
 │   ├── Adaptacao_Dominio.ipynb
 │   ├── 08a_Novas_Fronteiras.ipynb                # 6. Tópicos
