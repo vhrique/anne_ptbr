@@ -18,10 +18,10 @@ O livro, assim como a disciplina, foi desenvolvido para estudantes das áreas de
 
 ## Temas de Estudo
 
-- Fundamentos de Redes Neurais Artificiais: _Perceptron_, _Multilayer Perceptron_ e _Backpropagation_.
-- Paradigmas de Aprendizagem: Problemas de Classificação e Regressão, Algoritmos de Otimização, Funções de Perda. 
+- Fundamentos de Redes Neurais Artificiais: _Perceptron_, _Multilayer Perceptron_, Problemas de Classificação e Regressão, Funções de Perda e _Backpropagation_.
 - Arquiteturas Especializadas para Visão Computacional: Redes Neurais Convolucionais, Classificação de Imagens, Detecção de Objetos, Segmentação de Imagens.
 - Arquiteturas Especializadas para Dados Sequenciais: RNN, LSTM, GRU, Transformers.
+- Treinamento de Redes Neurais: Algoritmos de Otimização, Normalização, Generalização e Regularização.
 - Paradigmas de Aprendizagem Avançadas I: Self-Supervised Learning: Auto-encoders, GANs, Redes Siamesas e Contrastive Learning
 - Paradigmas de Aprendizagem Avançadas II: Multi-task Learning, Multi-modal Learning, Joint-embedding Learning
 - Aspectos Práticos: Transfer Learning, Model Distillation, Domain Adaptation.

@@ -1,165 +1,6 @@
 # Regularização de Redes Neurais
 
-Uma rede neural moderna tem muitos parâmetros, muitas vezes mais do que o número de exemplos de treino. Com essa capacidade, a rede pode memorizar o conjunto de treino em vez de aprender padrões que se aplicam a dados novos. **Regularização** é o nome dado ao conjunto de técnicas que diminuem esse problema: elas restringem o modelo, adicionam ruído ao treino ou aumentam os dados, para que o erro em dados novos fique próximo do erro no treino.
-
-Este capítulo tem um formato diferente. Cada seção tem o texto, um **widget interativo** que mostra a intuição, **trechos curtos de código** e um **notebook completo** que você pode executar no Google Colab. Os gráficos interativos usam resultados reais, gerados pelos mesmos notebooks.
-
-(overfitting)=
-## Overfitting e generalização
-
-O objetivo do treino é **generalizar**: ter um erro baixo em exemplos que a rede não viu. Durante o treino, só podemos medir o erro no conjunto de treino. Por isso, separamos um **conjunto de validação**, que não é usado para atualizar os pesos, e medimos o erro nele ao longo do treino.
-
-No início do treino, o erro de treino e o erro de validação diminuem juntos. Depois de algumas épocas, a rede começa a ajustar detalhes que só existem nos exemplos de treino, como ruído e particularidades de cada imagem. O erro de treino continua a diminuir, mas o erro de validação para de diminuir e depois aumenta. Esse comportamento é o **overfitting** (sobreajuste). A diferença entre o desempenho de treino e o de validação é a **lacuna de generalização**.
-
-Redes profundas conseguem memorizar conjuntos de treino inteiros, mesmo quando os rótulos são aleatórios {cite:p}`zhang2017rethinking`. Assim, o número de parâmetros sozinho não explica quando uma rede generaliza bem. Na prática, controlamos o overfitting com as técnicas deste capítulo e acompanhamos sempre as curvas de treino e de validação.
-
-### Um experimento de referência
-
-Para ver o overfitting acontecer, treinamos uma CNN pequena com apenas 5 mil imagens do CIFAR-10 {cite:p}`krizhevsky2009cifar` (500 por classe) e usamos as 10 mil imagens de teste como validação. A rede tem cerca de 620 mil parâmetros, mais de 100 vezes o número de imagens de treino, e não usa nenhuma regularização. O conjunto de treino é pequeno de propósito: com poucos dados, o overfitting aparece mais cedo e fica mais fácil de ver (veja [](#mais-dados)).
-
-```{embed} #reg-modelo
-```
-
-As curvas abaixo mostram o resultado real deste treino, com a média de 3 sementes. Na versão on-line do livro, o gráfico é interativo: passe o cursor sobre ele para ver os valores de cada época e troque entre perda e acurácia.
-
-:::{anywidget} ./widgets/regularizacao.mjs
-:css: ./widgets/estilo.css
-{"tipo": "curvas", "dados": "data/resultados/regularizacao/baseline.json", "titulo": "Treino sem regularização: 5 mil imagens do CIFAR-10"}
-:::
-
-:::{figure} figures/regularizacao/baseline_curvas.png
-:class: hidden
-:width: 100%
-Perda e acurácia de treino (tracejado) e de validação (contínuo) da CNN sem regularização, com a média de 3 sementes. A linha pontilhada marca a época com a menor perda de validação.
-:::
-
-Note três pontos nas curvas:
-
-1. A acurácia de treino chega perto de 100%: a rede memoriza o conjunto de treino.
-2. A perda de validação atinge um mínimo nas primeiras épocas e depois aumenta, enquanto a perda de treino continua a diminuir.
-3. A acurácia de validação para de melhorar muito antes do fim do treino.
-
-Uma solução simples é parar o treino na época com a menor perda de validação (*early stopping*). As outras técnicas deste capítulo atacam a causa do problema: elas reduzem a lacuna de generalização em vez de só interromper o treino.
-
-:::{tip} Notebook desta seção
-[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/01_baseline.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/01_baseline.ipynb)
-
-O notebook carrega os dados, treina a rede com 3 sementes e gera as curvas acima. Os outros notebooks do capítulo usam a mesma linha de base.
-:::
-
-:::{note} Generalização tardia
-A regra "pare quando a validação piorar" funciona na maioria dos casos, mas há exceções. No fenômeno chamado *grokking*, uma rede treinada em tarefas algorítmicas pequenas, como a soma modular, chega a 100% de acurácia de treino e fica muitas épocas sem generalizar. Depois de milhares de passos a mais, a acurácia de validação sobe de repente para perto de 100% {cite:p}`power2022grokking`. Nesses experimentos, o *weight decay* foi o fator que mais acelerou a generalização. Um efeito parecido aparece no *double descent*: quando aumentamos o tamanho do modelo ou o número de épocas, o erro de teste pode piorar e depois melhorar outra vez {cite:p}`nakkiran2019double`. Esses resultados mostram que a relação entre overfitting e generalização em redes profundas ainda não é totalmente entendida. A seção [](#grokking) mostra um experimento de grokking.
-:::
-
-### Shortcut learning
-
-Um erro de validação baixo também não garante que a rede aprendeu a regra que queríamos. Às vezes, a rede aprende um **atalho**: uma regra simples que funciona nos dados de treino e de validação, mas que não é a regra desejada. Esse comportamento é chamado de *shortcut learning* {cite:p}`geirhos2020shortcut`.
-
-Um exemplo clássico: um classificador de animais reconhece vacas pelo pasto verde ao fundo, e não pela forma do animal. Se quase todas as fotos de vacas do conjunto de dados têm pasto ao fundo, o atalho funciona no treino e na validação. Mas uma vaca numa praia é classificada errado. Outros atalhos comuns são marcas d'água, a textura em vez da forma dos objetos e, em imagens médicas, marcas do hospital ou do equipamento que fez a imagem.
-
-:::{figure} figures/regularizacao/shortcut_learning.png
-:width: 100%
-Ilustração de *shortcut learning* com dados sintéticos. No treino, a característica desejada (eixo vertical) e um atalho (eixo horizontal) separam as classes igualmente bem, e a rede aprende a regra mais simples, que usa o atalho. Fora da distribuição de treino, o atalho não vale mais e a rede erra.
-:::
-
-A diferença em relação ao overfitting é importante:
-
-- No **overfitting**, a rede memoriza detalhes do treino e erra em dados da mesma distribuição. O erro aparece no conjunto de validação.
-- No **shortcut learning**, a rede generaliza bem para dados da mesma distribuição, mas erra quando a distribuição muda. O erro **não** aparece no conjunto de validação comum.
-
-Por isso, as técnicas clássicas de regularização, como o Dropout e a penalidade L2, não resolvem o shortcut learning. As defesas mais úteis são testar o modelo com dados de outra distribuição, aumentar a diversidade dos dados (por exemplo, com *data augmentation* que muda o fundo ou a cor) e verificar quais partes da entrada a rede usa para decidir. O capítulo de Adaptação de Domínio trata da mudança de distribuição em mais detalhe.
-
-(normalizacao)=
-## Camadas de Normalização
-
-Camadas de normalização surgiram para estabilizar e acelerar o treinamento de redes profundas. Nas primeiras CNNs, era comum o uso de Local Response Normalization (LRN), que normalizava a ativação de um neurônio considerando seus vizinhos próximos, inspirada em mecanismos biológicos de inibição lateral. Mais tarde, a técnica de Batch Normalization (BatchNorm) se tornou dominante, pois normaliza as ativações de cada camada em um mini-batch, reduzindo o internal covariate shift e permitindo taxas de aprendizado maiores e convergência mais estável.
-
-Todas as camadas de normalização fazem a mesma operação: subtraem uma média $\mu$, dividem por um desvio padrão $\sigma$ e aplicam uma escala $\gamma$ e um deslocamento $\beta$ que são aprendidos:
-
-$$
-\hat{x} = \gamma \, \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta
-$$
-
-A diferença entre elas é **sobre quais valores** a média e a variância são calculadas. A figura abaixo compara as quatro normalizações mais usadas para um tensor de ativações com $N$ amostras, $C$ canais e $H \times W$ posições.
-
-:::{figure} figures/regularizacao/norm_comparacao.png
-:width: 100%
-Valores usados para calcular uma média e uma variância (em azul) em cada tipo de normalização.
-:::
-
-### Local Response Normalization
-
-A Local Response Normalization (LRN) é uma técnica de normalização usada em redes neurais convolucionais, introduzida pela primeira vez na AlexNet {cite:p}`krizhevsky2012imagenet`. Inspirada pela inibição lateral em neurônios biológicos, a LRN normaliza a ativação de um neurônio considerando a resposta de seus neurônios vizinhos dentro de uma pequena região. Isso ajuda a destacar ativações mais fortes e suprimir as mais fracas, promovendo uma competição entre neurônios e melhorando a generalização da rede. Embora tenha sido popular em arquiteturas antigas, como AlexNet e GoogLeNet, o LRN foi substituído por métodos mais modernos, como o Batch Normalization.
-
-:::{figure} figures/regularizacao/norm_lrnorm.png
-:width: 55%
-Local Response Normalization: para uma amostra e uma posição, a ativação de um canal é normalizada pelos canais vizinhos.
-:::
-
-### Batch Normalization
-
-Batch Normalization (BN), introduzido por Ioffe e Szegedy em 2015 {cite:p}`ioffe2015batch`, é uma técnica que normaliza as ativações de uma camada neural para cada mini-lote durante o treinamento. O principal objetivo do Batch Normalization é mitigar o problema do deslocamento interno da covariância, que ocorre quando as distribuições das ativações mudam de forma significativa entre as camadas durante o treinamento, dificultando a convergência. Ao normalizar as ativações de cada mini-lote com base na média e na variância, o BN estabiliza e acelera o treinamento, permitindo o uso de taxas de aprendizado maiores. Além disso, o BN atua como uma forma de regularização, reduzindo a necessidade de técnicas como o Dropout, e facilita o treinamento de redes neurais mais profundas. Essa técnica foi amplamente adotada em arquiteturas modernas, como a ResNet, e se tornou um componente padrão na maioria das redes neurais convolucionais.
-
-:::{figure} figures/regularizacao/norm_batchnorm.png
-:width: 55%
-Batch Normalization: para cada canal, a média e a variância são calculadas com todas as amostras do lote e todas as posições.
-:::
-
-### Layer Normalization
-
-Por outro lado, a Layer Normalization (LayerNorm) normaliza cada amostra de forma independente, sem depender de outras amostras no lote, preservando assim as dependências temporais e contextuais dentro das sequências.
-A LayerNorm foi introduzida em 2016, por Jimmy Lei Ba, Jamie Ryan Kiros e Geoffrey Hinton {cite:p}`ba2016layer`. A técnica foi desenvolvida para normalizar as ativações das camadas de redes neurais recorrentes de forma independente em cada amostra, ao invés de calcular as estatísticas em lotes de dados como no Batch Normalization.
-
-:::{figure} figures/regularizacao/norm_layernorm.png
-:width: 55%
-Layer Normalization: para cada amostra, a média e a variância são calculadas com todos os canais e posições.
-:::
-
-### Outras camadas de Normalização
-
-Além da BatchNorm, outras normalizações foram propostas para lidar com diferentes cenários. A Instance Normalization (InstanceNorm) {cite:p}`ulyanov2016instance` normaliza cada canal de cada amostra separadamente, sem considerar estatísticas do batch, o que a tornou popular em aplicações de visão computacional como style transfer. A Group Normalization (GroupNorm) {cite:p}`wu2018group` divide os canais em grupos e normaliza dentro de cada grupo, funcionando bem mesmo com batches muito pequenos, o que a torna útil em tarefas de visão de alta resolução em que limitações de memória restringem o tamanho do batch.
-
-:::{figure} figures/regularizacao/norm_instancenorm.png
-:width: 48%
-Instance Normalization: uma amostra e um canal.
-:::
-
-:::{figure} figures/regularizacao/norm_groupnorm.png
-:width: 48%
-Group Normalization: uma amostra e um grupo de canais.
-:::
-
-Por fim, a RMSNorm {cite:p}`zhang2019rmsnorm` simplifica a LayerNorm: ela só divide as ativações pela raiz da média dos quadrados, sem subtrair a média. A RMSNorm é comum em modelos de linguagem grandes.
-
-### Normalização na prática
-
-Para ver o efeito da normalização, colocamos uma camada de normalização depois de cada convolução da CNN do experimento de referência. Em uma camada convolucional, a LayerNorm é uma GroupNorm com um só grupo:
-
-```{embed} #reg-norm-modelo
-```
-
-As curvas abaixo comparam a rede sem normalização com as versões com BatchNorm, LayerNorm e GroupNorm (8 grupos), com os mesmos dados e o mesmo otimizador.
-
-:::{anywidget} ./widgets/regularizacao.mjs
-:css: ./widgets/estilo.css
-{"tipo": "curvas", "dados": "data/resultados/regularizacao/normalizacao.json", "metrica": "acc", "titulo": "Efeito da normalização (5 mil imagens do CIFAR-10)"}
-:::
-
-:::{figure} figures/regularizacao/normalizacao_curvas.png
-:class: hidden
-:width: 100%
-Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN sem normalização e com BatchNorm, LayerNorm e GroupNorm. Média de 3 sementes.
-:::
-
-Neste experimento, as três normalizações aumentam a acurácia de validação final de cerca de 60% para 64% (LayerNorm e GroupNorm) e 65% (BatchNorm). A maior diferença está na perda de validação: sem normalização, ela sobe de 1,26 para 3,30 depois da época 10, porque a rede fica cada vez mais confiante nos erros. Com normalização, ela sobe só até cerca de 1,8.
-
-Mas a normalização não elimina o overfitting. Todas as versões chegam a 100% de acurácia de treino perto da época 20, e a diferença entre treino e validação continua acima de 30 pontos percentuais. A normalização deixa o treino mais estável, mas com só 5 mil imagens ela não resolve a generalização. A BatchNorm tem um pequeno efeito a mais, porque as estatísticas de cada lote adicionam ruído ao treino; a LayerNorm e a GroupNorm não dependem do lote e não têm esse ruído.
-
-:::{tip} Notebook desta seção
-[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/02_normalizacao.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/02_normalizacao.ipynb)
-
-O notebook treina a CNN sem normalização e com BatchNorm, LayerNorm e GroupNorm, e gera as curvas acima. Ele também gera o experimento que combina BatchNorm e Dropout, na seção [](#dropout).
-:::
+No capítulo [](./Generalizacao.md), vimos que uma rede neural pode memorizar o conjunto de treino em vez de aprender padrões que se aplicam a dados novos. **Regularização** é o nome dado ao conjunto de técnicas que diminuem esse problema: elas restringem o modelo, adicionam ruído ao treino ou aumentam os dados, para que o erro em dados novos fique próximo do erro no treino.
 
 (dropout)=
 ## Dropout
@@ -202,7 +43,7 @@ No PyTorch, essa operação é a camada `nn.Dropout(p)`. Ela só age quando o mo
 
 ### Dropout na prática
 
-Colocamos Dropout no classificador da CNN do experimento de referência, antes de cada camada densa:
+Colocamos Dropout no classificador da CNN do [experimento de referência](#overfitting), antes de cada camada densa:
 
 ```{embed} #reg-dropout-modelo
 ```
@@ -239,7 +80,7 @@ O notebook implementa o Dropout invertido à mão, treina a CNN com $p \in \{0; 
 
 ### Dropout e normalização juntos
 
-As técnicas de regularização podem ser combinadas. As curvas abaixo comparam a rede sem regularização com Dropout ($p = 0{,}5$), com BatchNorm e com as duas técnicas juntas.
+As técnicas de regularização podem ser combinadas. As [camadas de normalização](#normalizacao) também têm um pequeno efeito de regularização. As curvas abaixo comparam a rede sem regularização com Dropout ($p = 0{,}5$), com BatchNorm e com as duas técnicas juntas.
 
 :::{anywidget} ./widgets/regularizacao.mjs
 :css: ./widgets/estilo.css
@@ -344,43 +185,12 @@ Três resultados se destacam:
 Distribuição dos pesos da primeira camada densa no fim do treino (semente 0), sem regularização, com weight decay $10^{-2}$ e com L1 ($\lambda = 10^{-4}$). O eixo vertical está em escala logarítmica.
 :::
 
-Em uma primeira versão deste experimento, com a CNN da linha de base e o otimizador AdamW, o resultado foi o mesmo: a acurácia de validação não melhorou, e os valores grandes de weight decay causaram *underfitting*. Esse resultado é comum: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas. O seu efeito mais visível é controlar a escala dos pesos e a confiança da rede. A próxima seção mostra um caso em que o weight decay muda o resultado por completo.
+Em uma primeira versão deste experimento, com a CNN da linha de base e o otimizador AdamW, o resultado foi o mesmo: a acurácia de validação não melhorou, e os valores grandes de weight decay causaram *underfitting*. Esse resultado é comum: uma penalidade nos pesos, sozinha, raramente basta para uma rede generalizar com poucos dados. Na prática, o weight decay é usado com valores pequenos e junto com outras técnicas. O seu efeito mais visível é controlar a escala dos pesos e a confiança da rede. O experimento de [grokking](#grokking), no capítulo anterior, mostra um caso em que o weight decay muda o resultado por completo.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/04_l1_l2.ipynb)
 
 O notebook treina a CNN com penalidade L1 e com weight decay, mede a calibração, a norma e a esparsidade dos pesos, e gera as curvas acima. Ele também gera um histograma dos pesos com e sem regularização.
-:::
-
-(grokking)=
-### Weight decay e grokking
-
-No quadro "Generalização tardia", no início do capítulo, vimos que uma rede pode generalizar muito depois de decorar o treino. Para ver isso acontecer, usamos a tarefa do artigo original {cite:p}`power2022grokking`: a soma módulo 97. A rede recebe dois números $a$ e $b$ e deve prever $(a + b) \bmod 97$. Usamos 30% dos 9.409 pares possíveis para treino e o resto para validação. A rede só acerta a validação se aprender a regra da soma, porque ela nunca vê esses pares no treino.
-
-```{embed} #reg-grok-dados
-```
-
-O modelo é um Transformer de uma camada, treinado com AdamW e o lote completo, por 30 mil passos. Comparamos três valores de weight decay. O eixo horizontal está em escala logarítmica.
-
-:::{anywidget} ./widgets/regularizacao.mjs
-:css: ./widgets/estilo.css
-{"tipo": "curvas", "dados": "data/resultados/regularizacao/grokking.json", "metrica": "acc", "titulo": "Grokking na soma módulo 97"}
-:::
-
-:::{figure} figures/regularizacao/grokking_curvas.png
-:class: hidden
-:width: 100%
-Acurácia de treino (tracejada) e de validação (contínua) de um Transformer de uma camada na soma módulo 97, para três valores de weight decay. Média de 3 sementes. O eixo horizontal está em escala logarítmica.
-:::
-
-Nas três configurações, a rede decora o treino em cerca de 200 passos e a acurácia de validação para perto de 30%. Sem weight decay, ou com weight decay 0,3, a validação fica perto de 30% até o fim dos 30 mil passos. Com weight decay 1, a acurácia de validação começa a subir perto do passo 8 mil e passa de 99% perto do passo 14 mil: cerca de 70 vezes depois de a rede decorar o treino. No fim, uma das sementes tem uma queda súbita, e a média da validação cai para 97%. Quedas desse tipo também aparecem na acurácia de treino das configurações com weight decay.
-
-Uma explicação comum é a seguinte. Há muitas formas de acertar o treino. Decorar os pares exige pesos grandes, e uma solução que usa a estrutura da soma modular exige pesos menores. O weight decay puxa a rede, aos poucos, da primeira solução para a segunda. Esse experimento mostra também por que a parada antecipada pode enganar: aqui, ela pararia o treino perto do passo 200, muito antes da generalização.
-
-:::{tip} Notebook desta seção
-[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/05_grokking.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/05_grokking.ipynb)
-
-O notebook treina o Transformer na soma modular com três valores de weight decay e gera as curvas acima. Em uma GPU, ele leva cerca de 1 hora; para um teste rápido, use menos passos ou uma semente só.
 :::
 
 (label-smoothing)=
@@ -452,7 +262,7 @@ O notebook implementa o label smoothing à mão, treina a CNN com quatro valores
 
 A forma mais simples de regularizar um modelo é treiná-lo com mais dados. Com mais exemplos, fica mais difícil para a rede memorizar cada um, e os padrões que ela aprende têm de valer para uma parte maior da distribuição. Por isso, o mesmo modelo que sofre overfitting com poucos dados pode generalizar bem com muitos.
 
-O experimento de referência deste capítulo usa só 5 mil das 50 mil imagens de treino do CIFAR-10. Com esse tamanho, a rede chega a 100% de acurácia no treino, enquanto a validação para perto de 60%. Todas as técnicas deste capítulo tentam reduzir essa diferença sem aumentar o conjunto de treino.
+O [experimento de referência](#overfitting) usa só 5 mil das 50 mil imagens de treino do CIFAR-10. Com esse tamanho, a rede chega a 100% de acurácia no treino, enquanto a validação para perto de 60%. Todas as técnicas deste capítulo tentam reduzir essa diferença sem aumentar o conjunto de treino.
 
 Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exemplos custa caro. Há três alternativas comuns:
 
@@ -460,7 +270,7 @@ Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exempl
 - **Transfer Learning:** começa de um modelo treinado com outro conjunto de dados grande (capítulo de Transfer Learning).
 - **Aprendizagem auto-supervisionada:** usa dados sem rótulos, que são mais baratos de coletar.
 
-Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja shortcut learning, acima). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
+Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja [](#shortcut-learning)). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
 
 (data-augmentation)=
 ## Data Augmentation
@@ -579,10 +389,9 @@ Como as outras técnicas do capítulo, a média dos pesos não resolve a falta d
 O notebook implementa a EMA e a SWA à mão, treina a CNN com flip e recorte e avalia as três versões dos pesos a cada época.
 :::
 
-
 ## Resumo do capítulo
 
-A tabela abaixo junta os resultados dos experimentos do capítulo. Todos usam as mesmas 5 mil imagens do CIFAR-10 e a mesma validação, mas o número de épocas e alguns detalhes mudam de um experimento para o outro. Por isso, a tabela serve para comparar ordens de grandeza, não para escolher um vencedor.
+A tabela abaixo junta os resultados deste capítulo e do experimento de [normalização](#normalizacao). Todos usam as mesmas 5 mil imagens do CIFAR-10 e a mesma validação, mas o número de épocas e alguns detalhes mudam de um experimento para o outro. Por isso, a tabela serve para comparar ordens de grandeza, não para escolher um vencedor.
 
 | Técnica | Acurácia de validação (final) | Efeito principal |
 |---|---|---|

@@ -21,7 +21,8 @@ project:
             - file: 00b_Introducao.md
             - file: Perceptron.ipynb
             - file: Perceptron_Multicamadas.ipynb
-            - file: Otimizacao_Redes_Neurais.ipynb
+            - file: Aprendizagem_Supervisionada.ipynb
+            - file: Backpropagation.ipynb
             # - file: Fundamentos_de_Aprendizagem.md
         - file: 02_Componentes.md
           children:
@@ -29,27 +30,31 @@ project:
             - file: 03_Redes_Neurais_Convolucionais.ipynb
             - file: 04a_Redes_Neurais_Recorrentes.ipynb
             - file: 04b_Transformers.ipynb
-            - file: Regularizacao.md
-        - file: 03_Paradigmas.md
+        - file: 03_Treinamento.md
           children:
-            - file: Aprendizagem_Supervisionada.ipynb
+            - file: Otimizacao_Redes_Neurais.ipynb
+            - file: Normalizacao.md
+            - file: Generalizacao.md
+            - file: Regularizacao.md
+            - file: Receita_Treino_ANN.ipynb
+        - file: 04_Paradigmas.md
+          children:
             - file: 05a_Aprendizagem_de_Metricas.ipynb
             - file: 05c_Aprendizagem_Nao_Supervisionada.ipynb
             - file: 05b_Aprendizagem_Auto_Supervisionado.ipynb
+            - file: Aprendizagem_Joint_Embedding.ipynb
             - file: Aprendizagem_Multitarefas.ipynb
             - file: Modelos_Multimodais.ipynb
-            - file: Aprendizagem_Joint_Embedding.ipynb
-        - file: 04_Aspectos.md
+        - file: 05_Aspectos.md
           children:
             - file: Transfer_Learning.ipynb
             - file: Reducao_Modelos.ipynb
             - file: Adaptacao_Dominio.ipynb
-            - file: Receita_Treino_ANN.ipynb
-        - file: 05_Topicos.md
+        - file: 06_Topicos.md
           children:
             - file: 08a_Novas_Fronteiras.ipynb
             - file: 08b_Topicos_Especiais.ipynb
-        - file: 06_Conteudos.md
+        - file: 07_Conteudos.md
           children:
             - file: A01_Fundamentos_de_Pytorch.ipynb
             - file: A03_Visao_Computacional.ipynb
@@ -60,7 +65,8 @@ project:
         - file: 00b_Introducao.md
         - file: Perceptron.ipynb
         - file: Perceptron_Multicamadas.ipynb
-        - file: Otimizacao_Redes_Neurais.ipynb
+        - file: Aprendizagem_Supervisionada.ipynb
+        - file: Backpropagation.ipynb
         # - file: Fundamentos_de_Aprendizagem.md
     - file: 02_Componentes.md
       children:
@@ -68,18 +74,25 @@ project:
         - file: 03_Redes_Neurais_Convolucionais.ipynb
         - file: 04a_Redes_Neurais_Recorrentes.ipynb
         - file: 04b_Transformers.ipynb
-        - file: Regularizacao.md
+    - file: 03_Treinamento.md
+      children:
+        - file: Otimizacao_Redes_Neurais.ipynb
+        - file: Normalizacao.md
           children:
             # Notebooks pequenos: ocultos no menu, servem de fonte para os {embed} da página
-            - file: notebooks/regularizacao/01_baseline.ipynb
-              hidden: true
             - file: notebooks/regularizacao/02_normalizacao.ipynb
               hidden: true
+        - file: Generalizacao.md
+          children:
+            - file: notebooks/regularizacao/01_baseline.ipynb
+              hidden: true
+            - file: notebooks/regularizacao/05_grokking.ipynb
+              hidden: true
+        - file: Regularizacao.md
+          children:
             - file: notebooks/regularizacao/03_dropout.ipynb
               hidden: true
             - file: notebooks/regularizacao/04_l1_l2.ipynb
-              hidden: true
-            - file: notebooks/regularizacao/05_grokking.ipynb
               hidden: true
             - file: notebooks/regularizacao/06_data_augmentation.ipynb
               hidden: true
@@ -87,26 +100,25 @@ project:
               hidden: true
             - file: notebooks/regularizacao/08_weight_averaging.ipynb
               hidden: true
-    - file: 03_Paradigmas.md
+        - file: Receita_Treino_ANN.ipynb
+    - file: 04_Paradigmas.md
       children:
-        - file: Aprendizagem_Supervisionada.ipynb
         - file: 05a_Aprendizagem_de_Metricas.ipynb
         - file: 05c_Aprendizagem_Nao_Supervisionada.ipynb
         - file: 05b_Aprendizagem_Auto_Supervisionado.ipynb
+        - file: Aprendizagem_Joint_Embedding.ipynb
         - file: Aprendizagem_Multitarefas.ipynb
         - file: Modelos_Multimodais.ipynb
-        - file: Aprendizagem_Joint_Embedding.ipynb
-    - file: 04_Aspectos.md
+    - file: 05_Aspectos.md
       children:
         - file: Transfer_Learning.ipynb
         - file: Reducao_Modelos.ipynb
         - file: Adaptacao_Dominio.ipynb
-        - file: Receita_Treino_ANN.ipynb
-    - file: 05_Topicos.md
+    - file: 06_Topicos.md
       children:
         - file: 08a_Novas_Fronteiras.ipynb
         - file: 08b_Topicos_Especiais.ipynb
-    - file: 06_Conteudos.md
+    - file: 07_Conteudos.md
       children:
         - file: A01_Fundamentos_de_Pytorch.ipynb
         - file: A03_Visao_Computacional.ipynb
