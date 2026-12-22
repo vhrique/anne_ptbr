@@ -1,6 +1,6 @@
 # Generalização e Overfitting
 
-Uma rede neural moderna tem muitos parâmetros, muitas vezes mais do que o número de exemplos de treino. Com essa capacidade, a rede pode memorizar o conjunto de treino em vez de aprender padrões que se aplicam a dados novos. Este capítulo mostra como medir esse problema e três comportamentos que complicam a relação entre o erro de treino e o erro em dados novos: *shortcut learning*, *double descent* e *grokking*. O próximo capítulo, [](./Regularizacao.md), apresenta as técnicas que reduzem o problema.
+Uma rede neural moderna tem muitos parâmetros, muitas vezes mais do que o número de exemplos de treino. Com essa capacidade, a rede pode memorizar o conjunto de treino em vez de aprender padrões que se aplicam a dados novos. Este capítulo mostra como medir esse problema e três comportamentos que complicam a relação entre o erro de treino e o erro em dados novos: *shortcut learning*, *double descent* e *grokking*. Os próximos capítulos apresentam técnicas que estabilizam o treino e que reduzem o problema.
 
 (overfitting)=
 ## Overfitting e generalização
@@ -9,7 +9,7 @@ O objetivo do treino é **generalizar**: ter um erro baixo em exemplos que a red
 
 No início do treino, o erro de treino e o erro de validação diminuem juntos. Depois de algumas épocas, a rede começa a ajustar detalhes que só existem nos exemplos de treino, como ruído e particularidades de cada imagem. O erro de treino continua a diminuir, mas o erro de validação para de diminuir e depois aumenta. Esse comportamento é o **overfitting** (sobreajuste). A diferença entre o desempenho de treino e o de validação é a **lacuna de generalização**.
 
-Redes profundas conseguem memorizar conjuntos de treino inteiros, mesmo quando os rótulos são aleatórios {cite:p}`zhang2017rethinking`. Assim, o número de parâmetros sozinho não explica quando uma rede generaliza bem. Na prática, controlamos o overfitting com as técnicas do capítulo [](./Regularizacao.md) e acompanhamos sempre as curvas de treino e de validação.
+Redes profundas conseguem memorizar conjuntos de treino inteiros, mesmo quando os rótulos são aleatórios {cite:p}`zhang2017rethinking`. Assim, o número de parâmetros sozinho não explica quando uma rede generaliza bem. Na prática, controlamos o overfitting com as técnicas dos capítulos [](./Regularizacao.md) e [](./Regularizacao_Dados.md) e acompanhamos sempre as curvas de treino e de validação.
 
 ### Um experimento de referência
 
@@ -37,7 +37,7 @@ Note três pontos nas curvas:
 2. A perda de validação atinge um mínimo nas primeiras épocas e depois aumenta, enquanto a perda de treino continua a diminuir.
 3. A acurácia de validação para de melhorar muito antes do fim do treino.
 
-Uma solução simples é parar o treino na época com a menor perda de validação (*early stopping*). As técnicas do capítulo [](./Regularizacao.md) atacam a causa do problema: elas reduzem a lacuna de generalização em vez de só interromper o treino.
+Uma solução simples é parar o treino na época com a menor perda de validação (*early stopping*). As técnicas de regularização atacam a causa do problema: elas reduzem a lacuna de generalização em vez de só interromper o treino.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/01_baseline.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/regularizacao/01_baseline.ipynb)

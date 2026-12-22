@@ -29,9 +29,10 @@ anne_ptbr/
 │   ├── 05_Aspectos.md           # Chapter header: Practical Aspects
 │   ├── 06_Topicos.md            # Chapter header: Special Topics
 │   ├── 07_Conteudos.md          # Chapter header: Additional Content
-│   ├── Normalizacao.md          # Training: normalization layers
 │   ├── Generalizacao.md         # Training: overfitting, shortcut learning, grokking
-│   └── Regularizacao.md         # Training: dropout, L1/L2, label smoothing, augmentation, averaging
+│   ├── Normalizacao.md          # Training: normalization layers
+│   ├── Regularizacao.md         # Training: model regularization (L1/L2, dropout, weight averaging)
+│   └── Regularizacao_Dados.md   # Training: data regularization (more data, augmentation, label smoothing)
 │
 ├── Content files (Jupyter Notebooks, in book order):
 │   ├── Perceptron.ipynb                          # 1. Fundamentos
@@ -168,9 +169,9 @@ Notebooks use Portuguese throughout. Code comments and variable names may be in 
 
 ---
 
-## Novo formato de capítulo (Normalização, Generalização e Regularização)
+## Novo formato de capítulo (Generalização, Normalização e Regularização)
 
-Desde dezembro de 2026, as páginas `Normalizacao.md`, `Generalizacao.md` e `Regularizacao.md` usam um formato novo, que será levado aos outros capítulos. As três nasceram de um só capítulo e, por isso, compartilham `notebooks/regularizacao/`, `data/resultados/regularizacao/`, `figures/regularizacao/`, `widgets/regularizacao.mjs` e os rótulos `reg-`:
+Desde dezembro de 2026, as páginas `Generalizacao.md`, `Normalizacao.md`, `Regularizacao.md` e `Regularizacao_Dados.md` usam um formato novo, que será levado aos outros capítulos. As quatro nasceram de um só capítulo e, por isso, compartilham `notebooks/regularizacao/`, `data/resultados/regularizacao/`, `figures/regularizacao/`, `widgets/regularizacao.mjs` e os rótulos `reg-`:
 
 - **Página do livro** (por exemplo, `Regularizacao.md`): texto, equações, widgets interativos e trechos de código. O código não é escrito na página: ele vem dos notebooks pequenos com `{embed} #rotulo`.
 - **Notebooks pequenos** (`notebooks/<capitulo>/NN_nome.ipynb`): autocontidos, executáveis no Colab (baixam os dados com `torchvision`). As células embutidas têm um rótulo na primeira linha: `#| label: reg-nome` (rótulos únicos no projeto inteiro, com prefixo do capítulo). Cada seção da página tem um link "Abrir no Colab": `https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/<caminho>.ipynb`.

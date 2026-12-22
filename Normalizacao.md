@@ -62,7 +62,7 @@ Por fim, a RMSNorm {cite:p}`zhang2019rmsnorm` simplifica a LayerNorm: ela só di
 
 ## Normalização na prática
 
-Para ver o efeito da normalização, usamos uma CNN pequena, treinada com só 5 mil imagens do CIFAR-10 {cite:p}`krizhevsky2009cifar`. Ela é a rede do experimento de referência, descrito em detalhe em [](#overfitting). Com tão poucos dados, a rede decora o conjunto de treino e o desempenho em dados novos para de melhorar: é o *overfitting*, tema do próximo capítulo. Colocamos uma camada de normalização depois de cada convolução. Em uma camada convolucional, a LayerNorm é uma GroupNorm com um só grupo:
+Para ver o efeito da normalização, colocamos uma camada de normalização depois de cada convolução da CNN do [experimento de referência](#overfitting), treinada com só 5 mil imagens do CIFAR-10. Em uma camada convolucional, a LayerNorm é uma GroupNorm com um só grupo:
 
 ```{embed} #reg-norm-modelo
 ```
