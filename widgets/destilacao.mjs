@@ -123,7 +123,7 @@ function widgetTemperatura(model, el) {
     const botoes = amostras.map((a, i) =>
       h("button", {
         type: "button", "aria-label": `Imagem: ${a.classe}`, title: a.classe,
-        style: "padding:2px; line-height:0",
+        style: "padding:4px; line-height:0",
         onclick: () => { atual = i; desenhar(); },
       }, h("img", { src: `data:image/png;base64,${a.png}`, alt: a.classe, width: "36", height: "36", style: "image-rendering:pixelated; margin:0" }))
     );
@@ -138,7 +138,10 @@ function widgetTemperatura(model, el) {
 
     function desenhar() {
       svg.replaceChildren();
-      botoes.forEach((b, i) => b.setAttribute("aria-pressed", String(i === atual)));
+      botoes.forEach((b, i) => {
+        b.setAttribute("aria-pressed", String(i === atual));
+        b.style.boxShadow = i === atual ? "inset 0 0 0 3px var(--serie-1)" : "none";
+      });
       const { classe, logits } = amostras[atual];
       const p = softmax(logits, T);
       const y = (v) => H - M.b - v * (H - M.t - M.b);

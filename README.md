@@ -51,6 +51,7 @@ O material da disciplina se encontra no seguinte livro: [Engenharia de Redes Neu
 - Aula 05:
   - [Aprendizagem de Métricas](https://vhrique.github.io/anne_ptbr/05a_Aprendizagem_de_Metricas.html)
   - [Aprendizagem Auto-Supervisionado](https://vhrique.github.io/anne_ptbr/05b_Aprendizagem_Auto_Supervisionado.html)
+  - [Destilação e Auto-destilação](https://vhrique.github.io/anne_ptbr/destilacao)
   - [Modelos Generativos](https://vhrique.github.io/anne_ptbr/05c_Modelos_Generativos.html)
 
 ## Conteúdos Adicionais
