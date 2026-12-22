@@ -43,6 +43,7 @@ project:
             - file: 05a_Aprendizagem_de_Metricas.ipynb
             - file: 05c_Aprendizagem_Nao_Supervisionada.ipynb
             - file: 05b_Aprendizagem_Auto_Supervisionado.ipynb
+            - file: Destilacao.md
             - file: Aprendizagem_Joint_Embedding.ipynb
             - file: Aprendizagem_Multitarefas.ipynb
             - file: Modelos_Multimodais.ipynb
@@ -109,6 +110,14 @@ project:
         - file: 05a_Aprendizagem_de_Metricas.ipynb
         - file: 05c_Aprendizagem_Nao_Supervisionada.ipynb
         - file: 05b_Aprendizagem_Auto_Supervisionado.ipynb
+        - file: Destilacao.md
+          children:
+            - file: notebooks/destilacao/01_destilacao.ipynb
+              hidden: true
+            - file: notebooks/destilacao/02_dados_sem_rotulo.ipynb
+              hidden: true
+            - file: notebooks/destilacao/03_born_again.ipynb
+              hidden: true
         - file: Aprendizagem_Joint_Embedding.ipynb
         - file: Aprendizagem_Multitarefas.ipynb
         - file: Modelos_Multimodais.ipynb
