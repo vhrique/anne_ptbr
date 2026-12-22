@@ -24,34 +24,38 @@ anne_ptbr/
 │   ├── 00b_Introducao.md        # Introduction to Neural Networks
 │   ├── 01_Fundamentos.md        # Chapter header: Fundamentals
 │   ├── 02_Componentes.md        # Chapter header: Components
-│   ├── 03_Paradigmas.md         # Chapter header: Learning Paradigms
-│   ├── 04_Aspectos.md           # Chapter header: Practical Aspects
-│   ├── 05_Topicos.md            # Chapter header: Special Topics
-│   └── 06_Conteudos.md          # Chapter header: Additional Content
+│   ├── 03_Treinamento.md        # Chapter header: Training Neural Networks
+│   ├── 04_Paradigmas.md         # Chapter header: Advanced Learning Paradigms
+│   ├── 05_Aspectos.md           # Chapter header: Practical Aspects
+│   ├── 06_Topicos.md            # Chapter header: Special Topics
+│   ├── 07_Conteudos.md          # Chapter header: Additional Content
+│   ├── Normalizacao.md          # Training: normalization layers
+│   ├── Generalizacao.md         # Training: overfitting, shortcut learning, grokking
+│   └── Regularizacao.md         # Training: dropout, L1/L2, label smoothing, augmentation, averaging
 │
-├── Content files (Jupyter Notebooks):
-│   ├── Perceptron.ipynb
+├── Content files (Jupyter Notebooks, in book order):
+│   ├── Perceptron.ipynb                          # 1. Fundamentos
 │   ├── Perceptron_Multicamadas.ipynb
-│   ├── Otimizacao_Redes_Neurais.ipynb
-│   ├── Camadas_Lineares_Ativacao.ipynb
+│   ├── Aprendizagem_Supervisionada.ipynb         #    (supervised learning and loss functions)
+│   ├── Backpropagation.ipynb
+│   ├── Camadas_Lineares_Ativacao.ipynb           # 2. Componentes
 │   ├── 03_Redes_Neurais_Convolucionais.ipynb
 │   ├── 04a_Redes_Neurais_Recorrentes.ipynb
 │   ├── 04b_Transformers.ipynb
-│   ├── Regularizacao.ipynb
-│   ├── Aprendizagem_Supervisionada.ipynb
-│   ├── 05a_Aprendizagem_de_Metricas.ipynb
-│   ├── 05b_Aprendizagem_Auto_Supervisionado.ipynb
+│   ├── Otimizacao_Redes_Neurais.ipynb            # 3. Treinamento
+│   ├── Receita_Treino_ANN.ipynb
+│   ├── 05a_Aprendizagem_de_Metricas.ipynb        # 4. Paradigmas Avançados
 │   ├── 05c_Aprendizagem_Nao_Supervisionada.ipynb
+│   ├── 05b_Aprendizagem_Auto_Supervisionado.ipynb
+│   ├── Aprendizagem_Joint_Embedding.ipynb
 │   ├── Aprendizagem_Multitarefas.ipynb
 │   ├── Modelos_Multimodais.ipynb
-│   ├── Aprendizagem_Joint_Embedding.ipynb
-│   ├── Transfer_Learning.ipynb
+│   ├── Transfer_Learning.ipynb                   # 5. Aspectos
 │   ├── Reducao_Modelos.ipynb
 │   ├── Adaptacao_Dominio.ipynb
-│   ├── Receita_Treino_ANN.ipynb
-│   ├── 08a_Novas_Fronteiras.ipynb
+│   ├── 08a_Novas_Fronteiras.ipynb                # 6. Tópicos
 │   ├── 08b_Topicos_Especiais.ipynb
-│   ├── A01_Fundamentos_de_Pytorch.ipynb
+│   ├── A01_Fundamentos_de_Pytorch.ipynb          # 7. Conteúdos Adicionais
 │   └── A03_Visao_Computacional.ipynb
 │
 ├── figures/                     # 130+ images referenced in notebooks (PNG, JPG, SVG)
@@ -74,12 +78,13 @@ The book is organized as:
 - `00a_Prefacio.md` — frontmatter preface (standalone, no children)
 - `01_Fundamentos.md` (Chapter 1) + children notebooks
 - `02_Componentes.md` (Chapter 2) + children notebooks
-- `03_Paradigmas.md` (Chapter 3) + children notebooks
-- `04_Aspectos.md` (Chapter 4) + children notebooks
-- `05_Topicos.md` (Chapter 5) + children notebooks
-- `06_Conteudos.md` (Chapter 6) + children notebooks
+- `03_Treinamento.md` (Chapter 3) + children pages and notebooks
+- `04_Paradigmas.md` (Chapter 4) + children notebooks
+- `05_Aspectos.md` (Chapter 5) + children notebooks
+- `06_Topicos.md` (Chapter 6) + children notebooks
+- `07_Conteudos.md` (Chapter 7) + children notebooks
 
-**Important**: Chapter header files (`01_Fundamentos.md` through `06_Conteudos.md`) use `file:` (not `title:`) at depth-0 in the TOC. This is required for correct LaTeX chapter numbering in the PDF — `title:`-only entries produce `\section{}` which puts everything in "chapter 0", causing `0.x.y` section numbers instead of `x.y`.
+**Important**: Chapter header files (`01_Fundamentos.md` through `07_Conteudos.md`) use `file:` (not `title:`) at depth-0 in the TOC. This is required for correct LaTeX chapter numbering in the PDF — `title:`-only entries produce `\section{}` which puts everything in "chapter 0", causing `0.x.y` section numbers instead of `x.y`.
 
 ### PDF Export
 ```yaml
@@ -163,11 +168,11 @@ Notebooks use Portuguese throughout. Code comments and variable names may be in 
 
 ---
 
-## Novo formato de capítulo (piloto: Regularização)
+## Novo formato de capítulo (Normalização, Generalização e Regularização)
 
-Desde dezembro de 2026, o capítulo `Regularizacao.md` usa um formato novo, que será levado aos outros capítulos:
+Desde dezembro de 2026, as páginas `Normalizacao.md`, `Generalizacao.md` e `Regularizacao.md` usam um formato novo, que será levado aos outros capítulos. As três nasceram de um só capítulo e, por isso, compartilham `notebooks/regularizacao/`, `data/resultados/regularizacao/`, `figures/regularizacao/`, `widgets/regularizacao.mjs` e os rótulos `reg-`:
 
-- **Página do livro** (`Regularizacao.md`): texto, equações, widgets interativos e trechos de código. O código não é escrito na página: ele vem dos notebooks pequenos com `{embed} #rotulo`.
+- **Página do livro** (por exemplo, `Regularizacao.md`): texto, equações, widgets interativos e trechos de código. O código não é escrito na página: ele vem dos notebooks pequenos com `{embed} #rotulo`.
 - **Notebooks pequenos** (`notebooks/<capitulo>/NN_nome.ipynb`): autocontidos, executáveis no Colab (baixam os dados com `torchvision`). As células embutidas têm um rótulo na primeira linha: `#| label: reg-nome` (rótulos únicos no projeto inteiro, com prefixo do capítulo). Cada seção da página tem um link "Abrir no Colab": `https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/<caminho>.ipynb`.
 - **TOC**: os notebooks pequenos entram como `children` da página com `hidden: true` (para o `{embed}` funcionar sem aparecer no menu). O export do PDF em `myst.yml` tem um `toc:` próprio, igual ao do site mas **sem** os notebooks ocultos. Ao mudar o sumário, atualize os dois.
 - **Widgets** (`widgets/<capitulo>.mjs` + `widgets/estilo.css`): módulos ESM no formato anywidget, usados com a diretiva `:::{anywidget} ./widgets/x.mjs` e `:css: ./widgets/estilo.css`, com as propriedades em JSON no corpo. Os widgets não aparecem no PDF: cada widget é seguido de uma `{figure}` com `:class: hidden` (oculta no site, visível no PDF).
