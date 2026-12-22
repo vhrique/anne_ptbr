@@ -148,9 +148,18 @@ Repetimos a ideia com a ResNet do primeiro experimento e 5 mil imagens, com $T =
 Perda de validação (esquerda) e acurácia de treino e de validação (direita) de quatro gerações da mesma ResNet. Média de 3 sementes.
 :::
 
-@@TABELA03@@
+| Configuração | Treino | Validação | Perda de val. |
+|---|---|---|---|
+| Geração 0 (só rótulos) | 100,0% | 80,6% ± 0,5% | 0,816 |
+| Geração 1 | 100,0% | 81,3% ± 0,3% | 0,805 |
+| Geração 2 | 100,0% | 81,7% ± 0,1% | 0,814 |
+| Geração 3 | 100,0% | 81,6% ± 0,2% | 0,819 |
+| *Ensemble* das 4 gerações | – | 82,2% ± 0,3% | – |
+| *Ensemble* de 3 redes da geração 0 | – | 82,1% | – |
 
-@@TEXTO03@@
+O ganho existe, mas é pequeno: cerca de 1 ponto da geração 0 até a geração 2. Nas três sementes, a geração 1 foi melhor que a geração 0. A geração 3 não melhora mais, e a perda de validação quase não muda. Com só 3 sementes, diferenças de poucos décimos não são conclusivas.
+
+Os dois *ensembles* chegam a cerca de 82%, meio ponto acima da melhor geração. Uma rede da geração 2 recupera, então, boa parte do ganho de um *ensemble*, com o custo de uma só rede na inferência. Isso é compatível com a explicação de {cite:t}`allenzhu2023ensemble`, mas não a prova. O custo aparece no treino: para chegar à geração 2, treinamos três redes.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/destilacao/03_born_again.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/destilacao/03_born_again.ipynb)
