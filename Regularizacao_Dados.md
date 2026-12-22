@@ -12,7 +12,7 @@ O [experimento de referência](#overfitting) usa só 5 mil das 50 mil imagens de
 Na prática, mais dados nem sempre estão disponíveis: coletar e rotular exemplos custa caro. Há três alternativas comuns:
 
 - **Data Augmentation:** cria versões novas dos exemplos que já existem (próxima seção).
-- **Transfer Learning:** começa de um modelo treinado com outro conjunto de dados grande (capítulo de Transfer Learning).
+- **Transfer Learning:** começa de um modelo treinado com outro conjunto de dados grande (capítulo [Transfer Learning e Fine-tuning](./Transfer_Learning.ipynb)).
 - **Aprendizagem auto-supervisionada:** usa dados sem rótulos, que são mais baratos de coletar.
 
 Mais dados também tem limites. Se os dados novos têm os mesmos atalhos dos dados antigos, o modelo continua a aprender os atalhos (veja [](#shortcut-learning)). A qualidade e a diversidade dos dados importam tanto quanto a quantidade.
