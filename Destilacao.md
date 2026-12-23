@@ -359,3 +359,95 @@ O BYOL e o DINO comparam uma representação da imagem inteira. Dois métodos po
 
 - **iBOT** {cite:p}`zhou2022ibot`: o aluno recebe a imagem com regiões mascaradas e imita a distribuição que o professor dá a essas regiões, com a imagem completa. É a ideia do [masked autoencoder](./05b_Aprendizagem_Auto_Supervisionado.ipynb), mas o alvo é a saída do professor, e não os pixels. O iBOT soma essa perda à perda do DINO.
 - **I-JEPA** {cite:p}`assran2023ijepa`: a partir de um bloco da imagem, um preditor estima a representação de outros blocos, calculada pelo professor. O método não usa mudanças de cor nem outras vistas criadas à mão.
+
+(destilacao-grande-escala)=
+## Destilação em grande escala
+
+Nas seções anteriores, os modelos e os dados eram pequenos. Os modelos atuais mais fortes usam as mesmas ideias com bilhões de parâmetros e com centenas de milhões de imagens, ou com textos em grande quantidade. Nessa escala, a destilação não compensa a falta de dados. Ela tem duas funções: dar o sinal de treino quando não há rótulos e transferir o resultado de um modelo caro para modelos menores.
+
+### Modelos de visão: DINOv2 e DINOv3
+
+O **DINOv2** {cite:p}`oquab2024dinov2` combina as perdas do DINO e do iBOT e usa 142 milhões de imagens selecionadas. Ele usa a destilação de duas formas, em sequência:
+
+1. **Auto-destilação sem rótulos:** o maior modelo aprende com um professor por EMA, como na seção anterior.
+2. **Destilação para modelos menores:** o maior modelo é congelado e passa a ser o professor dos menores. Um ViT-L destilado superou o mesmo ViT-L treinado do zero nas 12 avaliações do artigo.
+
+O segundo passo usa quase o mesmo código do primeiro. A diferença é que o professor deixa de ser a EMA do aluno e passa a ser um modelo maior e congelado.
+
+O **DINOv3** {cite:p}`simeoni2025dinov3` repete a receita com 1,7 bilhão de imagens e um modelo de 7 bilhões de parâmetros, que ensina uma família de modelos menores. O artigo mostra também um problema da escala: em treinos longos, as características de cada região da imagem pioram. A solução proposta, o *Gram anchoring*, também usa um professor. O aluno deve manter as semelhanças entre regiões que uma versão anterior do modelo tinha.
+
+### Modelos de linguagem
+
+Um LLM gera um texto token por token, e cada token é uma classificação entre dezenas de milhares de classes. A destilação pode acontecer em dois níveis:
+
+- **Só com os textos do professor:** o professor escreve respostas, e o aluno é treinado com elas como se fossem rótulos {cite:p}`kim2016sequence`. Basta ter acesso aos textos. É a versão, para sequências, dos pseudo-rótulos da seção [Destilação com dados sem rótulo](#dados-sem-rotulo).
+- **Com as probabilidades do professor:** em cada token, o aluno imita a distribuição do professor. O sinal é mais rico, mas é preciso ter acesso aos logits.
+
+O **DeepSeek-R1** {cite:p}`deepseek2025r1` é um exemplo do primeiro nível. Cerca de 800 mil exemplos, em grande parte com raciocínios gerados por um modelo treinado com aprendizagem por reforço, serviram para o ajuste fino de modelos abertos de 1,5 a 70 bilhões de parâmetros. Em tarefas de raciocínio, os modelos destilados superaram as versões originais, ajustadas para seguir instruções.
+
+#### KL direta e KL reversa
+
+A divergência KL não é simétrica. Com $p$ para o professor e $q$ para o aluno, há duas escolhas:
+
+$$
+\text{KL}(p \,\|\, q) = \sum_y p(y) \log \frac{p(y)}{q(y)} \quad \text{(direta)}, \qquad
+\text{KL}(q \,\|\, p) = \sum_y q(y) \log \frac{q(y)}{p(y)} \quad \text{(reversa)}
+$$
+
+A KL direta, da destilação clássica, pune o aluno quando ele dá probabilidade baixa a algo que o professor considera provável. O aluno tenta, então, cobrir tudo. A KL reversa pune o aluno quando ele dá probabilidade alta a algo que o professor considera improvável. O aluno prefere ficar em uma parte da distribuição. Se o aluno tem a capacidade do professor, as duas têm a mesma solução. Se ele é menor, elas dão alunos diferentes:
+
+:::{anywidget} ./widgets/destilacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "kl", "modo": "direta", "distancia": 4, "titulo": "Um aluno com um só pico imita um professor com dois"}
+:::
+
+:::{figure} figures/destilacao/kl_direta_reversa.png
+:class: hidden
+:width: 90%
+Um aluno com um só pico (gaussiana) imita um professor com dois picos. Com a KL direta, o aluno cobre os dois picos e a região entre eles. Com a KL reversa, ele fica no pico maior.
+:::
+
+Em um texto, a região entre os picos corresponde a respostas que o professor não escreveria. Por isso, o **MiniLLM** {cite:p}`gu2024minillm` propõe a KL reversa para LLMs: o aluno pequeno perde parte da variedade, mas gera menos textos ruins. A melhor escolha depende da tarefa {cite:p}`agarwal2024gkd`.
+
+#### Destilação *on-policy*
+
+Há outro problema quando o aluno aprende só com textos prontos. No treino, ele sempre continua um texto correto. No uso, ele continua o **seu próprio** texto, que pode já ter um erro, e essa situação não apareceu no treino.
+
+A **destilação *on-policy*** resolve isso com uma mudança de ordem. O aluno escreve a resposta, e o professor dá a sua distribuição para cada token **dessa** resposta. O aluno aprende, assim, o que o professor faria depois dos erros que o aluno realmente comete. O GKD {cite:p}`agarwal2024gkd` permite misturar textos prontos e textos do aluno, com a KL direta, a reversa ou uma combinação das duas. O custo é maior, porque o aluno precisa gerar textos durante o treino.
+
+#### Auto-destilação em LLMs
+
+Trabalhos de 2026 juntam a destilação *on-policy* e a auto-destilação. O mesmo LLM tem os dois papéis, e a diferença está no **contexto**: o professor recebe uma informação que o aluno não vê.
+
+- **OPSD** {cite:p}`zhao2026opsd`: o professor vê o problema e a solução correta. O aluno vê só o problema, escreve a sua resposta e aprende com a distribuição do professor em cada token. Em tarefas de matemática, os autores relatam um desempenho igual ao da aprendizagem por reforço, com menos tokens gerados no treino.
+- **SDFT** {cite:p}`shenfeld2026sdft`: o professor vê uma demonstração de um especialista no contexto. O objetivo é aprender uma tarefa nova sem esquecer as anteriores. Nos experimentos do artigo, o método esquece menos que o ajuste fino comum.
+
+A lógica é a mesma do Mean Teacher e do BYOL: o professor não precisa ser outro modelo, mas precisa ter alguma vantagem sobre o aluno. No Mean Teacher, a vantagem é a média dos pesos. No DINO, é também a vista global da imagem. Aqui, é a informação extra no contexto. Esses dois trabalhos são recentes, e os resultados ainda precisam de confirmação por outros grupos.
+
+## Resumo
+
+| Situação | Técnica | Origem do professor |
+|---|---|---|
+| É preciso um modelo menor, e há um modelo grande bom | Destilação clássica, com $T > 1$ | Outro modelo, congelado |
+| Há poucos rótulos e muitas imagens sem rótulo | Destilação com dados sem rótulo, Mean Teacher | Outro modelo, ou a EMA do aluno |
+| O modelo não pode mudar de tamanho, e o custo de treino é aceitável | Born-Again Networks | A geração anterior |
+| Não há rótulos, e o objetivo é uma representação geral | BYOL, DINO, iBOT | EMA do aluno |
+| É preciso um LLM menor | Textos do professor ou destilação *on-policy* | Outro LLM |
+| Um LLM deve aprender uma tarefa com soluções ou demonstrações | Auto-destilação *on-policy* | O mesmo LLM, com mais contexto |
+
+A tabela abaixo reúne os nossos experimentos no CIFAR-10. Cada linha compara modelos com a mesma arquitetura. As linhas diferentes não são comparáveis entre si, porque os modelos, os dados e o tempo de treino mudam.
+
+| Experimento | Sem professor | Com professor |
+|---|---|---|
+| Aluno pequeno, 5 mil imagens ($T = 4$) | 68,6% | 71,9% |
+| Aluno pequeno, 50 mil imagens ($T = 4$) | 76,9% | 79,9% |
+| Aluno pequeno, 5 mil rótulos e 45 mil imagens sem rótulo | 70,5% | 76,6% |
+| Mesma ResNet, geração 2, 5 mil imagens | 80,6% | 81,7% |
+| Codificador com 5 mil rótulos: do zero ou BYOL + sonda linear (uma semente) | 79,4% | 79,6% |
+| Codificador com 5 mil rótulos: do zero ou DINO + sonda linear (uma semente) | 79,4% | 80,8% |
+
+Três pontos valem para todas as técnicas do capítulo:
+
+- **O sinal do professor precisa ter informação nova.** Com $T = 1$ ou com um professor treinado com label smoothing, o aluno não melhorou.
+- **Sem rótulos, é preciso evitar o colapso.** Preditor e stop-gradient, ou *centering* e *sharpening*, têm essa função.
+- **A destilação não depende de poucos dados.** Ela ajudou quase igual com 5 mil e com 50 mil imagens, e os maiores modelos atuais também a usam.
