@@ -214,14 +214,66 @@ Cada otimizador tem uma taxa padrão, um valor comum na literatura. Primeiro, te
 ```{embed} #otm-criar-otimizador
 ```
 
-:::{note} Em construção
-Os resultados deste experimento serão adicionados depois do treino na GPU.
+### Busca da taxa de aprendizado
+
+O gráfico abaixo mostra o fim de cada treino curto da busca (15 épocas, 1 semente). O eixo horizontal é a taxa usada dividida pela taxa padrão do otimizador. Na versão on-line, troque entre perda e acurácia.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/otimizacao/otimizadores_taxa.json", "metrica": "acc", "titulo": "Busca da taxa de aprendizado (CIFAR-10, 15 épocas)"}
 :::
+
+:::{figure} figures/otimizacao/otimizadores_taxa_curvas.png
+:class: hidden
+:width: 100%
+Perda (esquerda) e acurácia (direita) de validação no fim de treinos de 15 épocas, para cinco taxas de aprendizado por otimizador. O eixo horizontal é a taxa dividida pela taxa padrão: 0,1 no SGD, $10^{-3}$ no Adam e no AdamW e 0,02 no Muon.
+:::
+
+A busca mostra três pontos:
+
+- **A taxa padrão não é a melhor.** Para os quatro otimizadores, a melhor taxa ficou 3 a 10 vezes acima da padrão: 0,3 no SGD, $3 \cdot 10^{-3}$ no Adam, $10^{-2}$ no AdamW e 0,06 no Muon. Com um treino curto, com *warmup* e decaimento cosseno, taxas maiores são seguras. Sempre vale fazer a busca.
+- **O SGD diverge de repente.** Com 10 vezes a taxa padrão ($\eta = 1$), a acurácia de validação do SGD cai de 90% para 71%. O Adam e o AdamW quase não mudam com a mesma multiplicação, porque o tamanho do passo deles não depende da escala do gradiente.
+- **O Muon é o menos sensível à taxa.** Com um décimo da taxa padrão, o Muon ainda chega a 88% de validação, enquanto o Adam e o AdamW ficam em 80%. Com todas as cinco taxas testadas, o Muon teve a maior acurácia de validação.
+
+No AdamW, a melhor taxa foi a maior que testamos. Uma taxa ainda maior poderia ser um pouco melhor, então o resultado do AdamW abaixo pode estar um pouco subestimado.
+
+### Comparação com a melhor taxa
+
+As curvas abaixo mostram o treino de 30 épocas com a melhor taxa de cada otimizador, com a média de 3 sementes.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/otimizacao/otimizadores.json", "metrica": "acc", "titulo": "Quatro otimizadores no CIFAR-10 completo"}
+:::
+
+:::{figure} figures/otimizacao/otimizadores_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN com SGD com momentum, Adam, AdamW e Muon + AdamW, cada um com a melhor taxa da busca. Média de 3 sementes.
+:::
+
+| Otimizador | Taxa | Treino | Validação | Perda de val. | Segundos por época (T4) |
+|---|---|---|---|---|---|
+| SGD + momentum | 0,3 | 99,1% | 91,8% ± 0,1 | 0,248 | 18,9 |
+| Adam | $3 \cdot 10^{-3}$ | 99,8% | 91,5% ± 0,2 | 0,273 | 19,1 |
+| AdamW | $10^{-2}$ | 99,7% | 91,8% ± 0,2 | 0,254 | 19,0 |
+| Muon + AdamW | 0,06 | 99,6% | **92,8% ± 0,2** | **0,221** | 20,1 |
+
+Os resultados (média e desvio padrão de 3 sementes, no fim do treino) mostram:
+
+- **O Muon teve o melhor resultado**: 92,8% de acurácia de validação, 1 ponto acima dos outros, e a menor perda de validação. A diferença é cerca de 5 vezes maior do que o desvio padrão entre as sementes.
+- **O Muon também aprende mais depressa.** Depois de 3 épocas, ele já chega a 82% de validação, contra 78% do Adam, 73% do AdamW e 64% do SGD.
+- **O SGD, o Adam e o AdamW terminam quase empatados** (91,5% a 91,8%). O SGD começa mais devagar e com mais oscilação, porque a sua taxa é alta, mas alcança os outros no fim, quando o decaimento cosseno reduz a taxa.
+- **O custo do Muon é pequeno**: cerca de 6% a mais de tempo por época, por causa das iterações de Newton–Schulz.
+
+Com *data augmentation* e decaimento cosseno, nenhum otimizador sofre de overfitting forte neste experimento: a perda de validação diminui até a última época. Mesmo assim, a acurácia de treino chega perto de 100%, e a diferença entre treino e validação continua entre 7 e 8 pontos.
+
+Um aviso: este é um só problema, com uma só rede. Comparações justas entre otimizadores são difíceis, porque cada um precisa da sua própria busca de hiperparâmetros, e os resultados mudam com o modelo e os dados. Em outros problemas, a ordem pode ser outra. Aqui, só a taxa de aprendizado foi ajustada.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/03_otimizadores_cifar.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/03_otimizadores_cifar.ipynb)
 
-O notebook faz a busca da taxa de aprendizado, treina os quatro otimizadores com 3 sementes e mede o tempo de cada época.
+O notebook faz a busca da taxa de aprendizado, treina os quatro otimizadores com 3 sementes e mede o tempo de cada época. Numa GPU T4 do Colab, ele levou cerca de 4 horas.
 :::
 
 ## Outros otimizadores
