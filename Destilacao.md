@@ -34,7 +34,7 @@ Com $T = 1$, temos a softmax comum. Com $T > 1$, a distribuição fica mais suav
 :::{figure} figures/destilacao/soft_labels.png
 :class: hidden
 :width: 100%
-Saída do professor para uma imagem de validação, com três temperaturas.
+Saída do professor para uma imagem de validação, com três temperaturas. Nesta imagem de gato, a segunda classe do professor é "sapo".
 :::
 
 ### A perda de destilação
@@ -67,13 +67,26 @@ Treinamos o aluno só com os rótulos e com destilação ($\alpha = 0{,}9$) em t
 Perda de validação (esquerda) e acurácia de treino e de validação (direita) do aluno, com 50 mil imagens. Média de 3 sementes.
 :::
 
-@@TABELA01@@
+| Aluno | Validação, 5 mil imagens | Validação, 50 mil imagens | Perda de val., 50 mil |
+|---|---|---|---|
+| Só rótulos | 68,6% ± 0,5% | 76,9% ± 0,1% | 0,667 |
+| Destilação, $T = 1$ | 68,8% ± 0,4% | 77,0% ± 0,3% | 0,663 |
+| Destilação, $T = 4$ | 71,9% ± 0,6% | 79,9% ± 0,3% | 0,724 |
+| Destilação, $T = 10$ | 71,7% ± 0,1% | 79,1% ± 0,1% | 0,762 |
+| $T = 4$, professor com label smoothing | 67,7% ± 0,2% | 75,1% ± 0,2% | 0,841 |
+| *Professor* | 80,3% ± 0,3% | 93,9% ± 0,0% | – |
 
-@@TEXTO01@@
+Com $T = 4$, o aluno ganha cerca de 3 pontos nos dois casos. A destilação não serve só para poucos dados: o ganho com 50 mil imagens é quase igual ao ganho com 5 mil.
+
+A temperatura é decisiva. Com $T = 1$, o aluno fica igual ao aluno sem professor. Isso é coerente com o problema da seção anterior: a saída do professor nas imagens de treino é quase um rótulo *one-hot*, e o aluno recebe pouca informação nova. Entre $T = 4$ e $T = 10$, a diferença é pequena.
+
+A tabela mostra também um custo: com $T = 4$ e $T = 10$, a acurácia sobe, mas a perda de validação **piora**. Uma causa provável é que o aluno aprende com os logits divididos por $T$, e a perda de validação usa $T = 1$. As probabilidades do aluno podem ficar, assim, menos [calibradas](#l1-l2). Se a aplicação usa as probabilidades, e não só a classe, é preciso verificar esse ponto.
+
+Por fim, o aluno com 50 mil imagens continua longe do professor: 79,9% contra 93,9%. A destilação melhora o aluno, mas não elimina a diferença de capacidade entre as duas redes.
 
 ### Label smoothing no professor
 
-O [label smoothing](#label-smoothing) também usa alvos suaves, mas a sua suavização é igual para todas as classes erradas. Ele não informa quais classes são parecidas. Um professor treinado com label smoothing perde parte dessa informação: {cite:t}`muller2019labelsmoothing` mostraram que ele pode ter acurácia maior e, mesmo assim, ensinar pior. @@TEXTOLS@@
+O [label smoothing](#label-smoothing) também usa alvos suaves, mas a sua suavização é igual para todas as classes erradas. Ele não informa quais classes são parecidas. Um professor treinado com label smoothing perde parte dessa informação: {cite:t}`muller2019labelsmoothing` mostraram que ele pode ter acurácia maior e, mesmo assim, ensinar pior. O nosso experimento mostra o mesmo efeito. O professor com label smoothing é melhor que o professor comum (94,4% contra 93,9% com 50 mil imagens), mas o seu aluno fica quase 5 pontos abaixo do aluno do professor comum, e abaixo até do aluno que usa só os rótulos. Com $T = 4$, um alvo que já era suave fica ainda mais uniforme, o que pode aumentar esse efeito.
 
 ### O que o aluno pode imitar
 
@@ -111,9 +124,19 @@ Na configuração "Pseudo-rótulos", o alvo é a classe que o professor escolheu
 Perda de validação (esquerda) e acurácia de treino e de validação (direita) do aluno, com imagens com e sem rótulo. A acurácia de treino é medida nas 5 mil imagens com rótulo. Média de 3 sementes.
 :::
 
-@@TABELA02@@
+| Aluno | Rótulos usados | Validação | Perda de val. |
+|---|---|---|---|
+| 5 mil rótulos | 5 mil | 70,5% ± 0,3% | 0,875 |
+| Destilação, 5 mil imagens | 5 mil (só no professor) | 74,4% ± 0,2% | 1,081 |
+| Pseudo-rótulos, 50 mil imagens | 5 mil (só no professor) | 74,4% ± 0,3% | 0,749 |
+| Destilação, 50 mil imagens | 5 mil (só no professor) | 76,6% ± 0,2% | 0,876 |
+| 50 mil rótulos (referência) | 50 mil | 77,2% ± 0,3% | 0,665 |
 
-@@TEXTO02@@
+O professor tem 80,4% de acurácia na validação e acerta 80,8% das 45 mil imagens sem rótulo. Mesmo com esses erros, o aluno destilado nas 50 mil imagens chega a 76,6%, só 0,6 ponto abaixo do aluno que usa os 50 mil rótulos verdadeiros.
+
+O ganho de 6 pontos tem duas partes. Com as mesmas 5 mil imagens, a troca dos rótulos pela distribuição do professor já dá cerca de 4 pontos. As 45 mil imagens novas dão mais 2. Nas mesmas 50 mil imagens, a distribuição do professor é 2 pontos melhor que os pseudo-rótulos. Uma explicação é que um pseudo-rótulo errado é um erro completo, enquanto a distribuição ainda dá alguma probabilidade a outras classes. A perda de validação, porém, é menor com os pseudo-rótulos, como no experimento anterior.
+
+A comparação tem um limite: as imagens sem rótulo vêm da mesma distribuição que as rotuladas. Com imagens de outra origem, o professor erra mais, e o ganho pode ser menor.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/destilacao/02_dados_sem_rotulo.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/destilacao/02_dados_sem_rotulo.ipynb)
