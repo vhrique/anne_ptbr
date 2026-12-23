@@ -319,7 +319,33 @@ O DINO usa também o ***multi-crop***: o professor vê só recortes grandes da i
 ```{embed} #dest-dino-perda
 ```
 
-@@DINO@@
+Treinamos o DINO com o mesmo codificador do BYOL, e depois sem uma das duas operações, por 30 épocas. Medimos a **entropia** da saída do professor para cada imagem, dividida pelo máximo, e a **KL** entre a saída de cada imagem e a saída média. Se a KL é 0, todas as imagens têm a mesma saída.
+
+:::{figure} figures/destilacao/dino_ablacoes.png
+:width: 100%
+Acurácia do k-NN, entropia do professor e KL até a saída média, com o DINO completo e sem cada uma das operações. Uma semente.
+:::
+
+| Configuração (30 épocas) | Perda de treino | Entropia | KL | k-NN |
+|---|---|---|---|---|
+| DINO completo | 1,327 | 0,062 | 2,208 | 58,3% |
+| Sem *centering* | 0,044 | 0,000 | 0,000 | 33,1% |
+| Sem *sharpening* | 6,871 | 0,985 | 0,084 | 44,2% |
+
+Os dois tipos de colapso aparecem. Sem *centering*, a entropia é 0 desde a primeira época: todas as imagens caem na mesma saída, e a perda fica perto de zero. Sem *sharpening*, a entropia fica perto de 1: a saída é quase uniforme para todas as imagens. Neste segundo caso, o colapso não é total. A KL é pequena, mas não é zero, e o k-NN ainda sobe até 44,2%, bem abaixo do DINO completo.
+
+Com 100 épocas, o DINO chega a 79,9% no k-NN. A sonda linear tem 80,8% com 5 mil rótulos e 83,8% com 50 mil. Os valores são próximos aos do BYOL, mas a comparação não é direta: o BYOL treinou por 200 épocas, o DINO usa mais vistas por imagem, e cada método tem uma só semente.
+
+#### O que as características mostram
+
+{cite:t}`caron2021dino` observaram que, em um Vision Transformer treinado com o DINO, as características contêm informação sobre a segmentação da imagem, mesmo sem nenhum rótulo de segmentação. A figura abaixo usa o **DINOv2** {cite:p}`oquab2024dinov2`, uma versão treinada com muito mais imagens. Cada região de 14×14 pixels tem um vetor de características. Reduzimos esses vetores a três componentes principais e mostramos cada componente como uma cor.
+
+:::{figure} figures/destilacao/dinov2_pca.png
+:width: 80%
+Três imagens (em cima) e as características do DINOv2 em cada região (embaixo). Regiões com a mesma cor têm características parecidas.
+:::
+
+Os olhos da gata têm a mesma cor, o café se separa da xícara, e o foguete se separa das torres. O modelo não recebeu nenhum rótulo que indicasse essas partes.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/destilacao/05_dino.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/destilacao/05_dino.ipynb)
