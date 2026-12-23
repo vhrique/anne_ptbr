@@ -7,7 +7,7 @@ A destilação surgiu para comprimir modelos: um modelo pequeno imita um modelo 
 | | Com rótulos | Sem rótulos |
 |---|---|---|
 | **O professor é outro modelo** | [Destilação clássica](#destilacao-classica) | [Destilação com dados sem rótulo](#dados-sem-rotulo) |
-| **O professor vem do próprio modelo** | [Auto-destilação](#auto-destilacao-rotulos): Born-Again Networks, Mean Teacher | BYOL e DINO |
+| **O professor vem do próprio modelo** | [Auto-destilação](#auto-destilacao-rotulos): Born-Again Networks, Mean Teacher | [Auto-destilação sem rótulos](#auto-destilacao-sem-rotulos): BYOL, DINO |
 
 Os métodos do último quadro, como o BYOL, são também [aprendizagem auto-supervisionada](./05b_Aprendizagem_Auto_Supervisionado.ipynb), porque nenhum rótulo entra no treino. A destilação em geral é mais ampla: ela funciona com e sem rótulos, entre modelos diferentes e com poucos ou muitos dados.
 
@@ -213,4 +213,123 @@ Um peso do aluno (simulado) e o mesmo peso do professor, para três valores de $
 
 O Mean Teacher foi criado para aprendizagem **semi-supervisionada**, com poucos rótulos e muitos dados sem rótulo. A perda tem dois termos: a entropia cruzada, só nos exemplos com rótulo, e um termo de **consistência**, em todos os exemplos. O termo de consistência pede que o aluno e o professor deem a mesma saída para duas versões diferentes da mesma entrada, por exemplo, com ruído ou com data augmentation. Com 4 mil rótulos do CIFAR-10, o método reduziu o melhor erro publicado até então de 10,55% para 6,28% {cite:p}`tarvainen2017meanteacher`.
 
-Os rótulos têm aqui um papel que é fácil de não ver. Sem eles, o termo de consistência tem uma solução inútil: o aluno e o professor dão a mesma saída constante para todas as entradas. Esse é o problema do **colapso**. Métodos como BYOL e DINO usam um professor por EMA sem nenhum rótulo, e por isso precisam de outros mecanismos para evitá-lo.
+Os rótulos têm aqui um papel que é fácil de não ver. Sem eles, o termo de consistência tem uma solução inútil: o aluno e o professor dão a mesma saída constante para todas as entradas. Esse é o problema do **colapso**. Os métodos da próxima seção usam um professor por EMA sem nenhum rótulo, e por isso precisam de outros mecanismos para evitá-lo.
+
+(auto-destilacao-sem-rotulos)=
+## Auto-destilação sem rótulos
+
+Os métodos desta seção treinam uma rede só com imagens. Eles não resolvem uma tarefa com rótulos: eles aprendem uma **representação**, que depois serve para outras tarefas. A receita comum tem três passos:
+
+1. Criar duas ou mais **vistas** da mesma imagem, com recortes e mudanças de cor aleatórias.
+2. Passar uma vista pelo aluno e outra pelo professor, que é a EMA do aluno.
+3. Treinar o aluno para que a sua saída permita prever a saída do professor.
+
+:::{figure} figures/destilacao/vistas.png
+:width: 90%
+Imagens do CIFAR-10 e duas vistas aleatórias de cada uma. O modelo aprende que as duas vistas representam a mesma coisa.
+:::
+
+O [aprendizado contrastivo](./05b_Aprendizagem_Auto_Supervisionado.ipynb) também aproxima as vistas da mesma imagem, mas evita o colapso com **pares negativos**: ele afasta as imagens diferentes. Aqui não há pares negativos. Cada método precisa de outro mecanismo para que a saída constante não seja a solução do treino.
+
+(byol)=
+### BYOL: prever a saída do professor
+
+O **BYOL** (*Bootstrap Your Own Latent*) {cite:p}`grill2020byol` foi criado na DeepMind. O aluno e o professor têm um codificador e um projetor (um MLP pequeno). O aluno tem uma peça a mais, o **preditor** $q$, outro MLP que transforma a sua saída na previsão da saída do professor. Com $\mathbf{z}$ para a saída do aluno, $\bar{\mathbf{z}}$ para a do professor e os índices 1 e 2 para as vistas, a perda é:
+
+$$
+\mathcal{L} = 2 - 2 \, \frac{q(\mathbf{z}_1) \cdot \text{sg}(\bar{\mathbf{z}}_2)}{\lVert q(\mathbf{z}_1) \rVert \, \lVert \text{sg}(\bar{\mathbf{z}}_2) \rVert}
+$$
+
+A operação $\text{sg}$ é o ***stop-gradient***: ela trata o alvo como uma constante, e o gradiente não passa pelo professor. A perda é calculada também com as vistas trocadas, e usamos a média das duas.
+
+:::{figure} figures/byol.JPG
+:width: 90%
+Arquitetura do BYOL. A rede *online* é o aluno, e a rede *target* é o professor.
+:::
+
+```{embed} #dest-byol-perda
+```
+
+O professor usa a mesma EMA do Mean Teacher. No BYOL, $\beta$ começa em 0,996 e sobe até 1 no fim do treino. No nosso experimento, ele começa em 0,99, porque o treino é mais curto:
+
+```{embed} #dest-byol-ema
+```
+
+Depois do treino, o projetor e o preditor são descartados. Só o codificador é usado.
+
+#### O que evita o colapso
+
+A perda do BYOL tem uma solução inútil: se todas as saídas são iguais, ela é zero. Para ver o que impede essa solução, treinamos o modelo sem uma das peças de cada vez, por 50 épocas. Medimos a acurácia de um classificador k-NN sobre as características e a **dispersão** das saídas. Uma dispersão perto de 1 indica saídas espalhadas, e 0 indica colapso.
+
+:::{figure} figures/destilacao/byol_ablacoes.png
+:width: 100%
+Acurácia do k-NN (esquerda) e dispersão das saídas (direita) do BYOL completo e sem cada uma das peças. Uma semente.
+:::
+
+| Configuração (50 épocas) | Perda de treino | Dispersão | k-NN |
+|---|---|---|---|
+| BYOL completo | 0,165 | 0,921 | 70,5% |
+| Sem EMA (professor = aluno, com stop-gradient) | 0,168 | 0,903 | 64,1% |
+| Sem preditor | 0,000 | 0,003 | 29,3% |
+| Sem stop-gradient | 0,000 | 0,003 | 28,3% |
+
+Sem o preditor ou sem o stop-gradient, o modelo colapsa desde as primeiras épocas. A perda chega a zero, o que parece um treino perfeito, mas as características são piores que as de uma rede **sem treino** (35,6%). Nestes métodos, a perda sozinha não mostra se o treino funciona. É preciso acompanhar também a dispersão ou o k-NN.
+
+Sem a EMA, o modelo piora, mas não colapsa. Essa é a ideia do **SimSiam** {cite:p}`chen2021simsiam`, que usa só o preditor e o stop-gradient. No artigo do BYOL, a retirada da EMA causou colapso, exceto quando o preditor aprendia mais rápido ou era quase ótimo. Os dois artigos concordam em um ponto: a EMA ajuda, mas não é a única forma de evitar o colapso.
+
+#### Quanto vale a representação
+
+Treinamos o BYOL completo por 200 épocas, com as 50 mil imagens e **sem rótulos**. Depois, congelamos o codificador e treinamos só uma camada linear com rótulos (*sonda linear*). A comparação é com o mesmo codificador treinado do zero com rótulos:
+
+| Codificador | k-NN | 5 mil rótulos | 50 mil rótulos |
+|---|---|---|---|
+| Sem treino + sonda linear | 35,6% | 36,3% | 42,4% |
+| BYOL + sonda linear | 83,5% | 79,6% | 85,1% |
+| Supervisionado do zero | – | 79,4% | 91,5% |
+
+Com 5 mil rótulos, uma simples camada linear sobre o BYOL iguala a rede inteira treinada com rótulos. Com 50 mil rótulos, o treino supervisionado ganha por 6 pontos. O pré-treino sem rótulos é mais útil quando há muitas imagens e poucos rótulos. São resultados de uma só semente, por causa do custo do treino, e diferenças pequenas não são conclusivas.
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/destilacao/04_byol.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/destilacao/04_byol.ipynb)
+
+O notebook implementa o BYOL, retira uma peça de cada vez e avalia a representação com k-NN e com a sonda linear.
+:::
+
+(dino)=
+### DINO: imitar uma distribuição sem classes
+
+O **DINO** (*self-DIstillation with NO labels*) {cite:p}`caron2021dino` volta à forma da destilação clássica: o aluno imita uma distribuição de probabilidade do professor, com temperatura e entropia cruzada. A diferença é que as saídas não correspondem a classes conhecidas. A rede tem $K$ saídas, e o treino decide o que cada uma representa.
+
+O DINO não usa preditor. O professor evita o colapso com duas operações na sua saída:
+
+- ***Centering*:** subtrair o centro $\mathbf{c}$, a média móvel das saídas do professor. Isso impede que uma só saída domine, mas empurra a distribuição para a uniforme.
+- ***Sharpening*:** usar no professor uma temperatura menor que a do aluno. Isso concentra a distribuição em poucas saídas, o efeito contrário.
+
+Uma operação sozinha leva a um tipo de colapso. As duas juntas se equilibram:
+
+$$
+\bar{\mathbf{p}} = \text{softmax}\!\left(\frac{\bar{\mathbf{z}} - \mathbf{c}}{T_{\text{prof}}}\right), \qquad
+\mathcal{L} = -\sum_{k=1}^{K} \bar{p}_k \log p_k, \qquad T_{\text{prof}} < T_{\text{aluno}}
+$$
+
+Note a inversão em relação à destilação clássica. Lá, a temperatura alta torna o alvo mais suave, para mostrar as relações entre as classes. Aqui, a temperatura baixa torna o alvo mais concentrado, para que o aluno tenha algo a aprender.
+
+O DINO usa também o ***multi-crop***: o professor vê só recortes grandes da imagem (vistas globais), e o aluno vê também recortes pequenos (vistas locais). O aluno aprende, assim, a deduzir o todo a partir de uma parte.
+
+```{embed} #dest-dino-perda
+```
+
+@@DINO@@
+
+:::{tip} Notebook desta seção
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/destilacao/05_dino.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/destilacao/05_dino.ipynb)
+
+O notebook implementa a perda do DINO, retira o *centering* e o *sharpening* e mostra as características de um DINOv2 já treinado.
+:::
+
+### Além da imagem inteira
+
+O BYOL e o DINO comparam uma representação da imagem inteira. Dois métodos posteriores aplicam o professor por EMA a **partes** da imagem:
+
+- **iBOT** {cite:p}`zhou2022ibot`: o aluno recebe a imagem com regiões mascaradas e imita a distribuição que o professor dá a essas regiões, com a imagem completa. É a ideia do [masked autoencoder](./05b_Aprendizagem_Auto_Supervisionado.ipynb), mas o alvo é a saída do professor, e não os pixels. O iBOT soma essa perda à perda do DINO.
+- **I-JEPA** {cite:p}`assran2023ijepa`: a partir de um bloco da imagem, um preditor estima a representação de outros blocos, calculada pelo professor. O método não usa mudanças de cor nem outras vistas criadas à mão.
