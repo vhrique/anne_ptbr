@@ -130,6 +130,10 @@ project:
               hidden: true
             - file: notebooks/destilacao/03_born_again.ipynb
               hidden: true
+            - file: notebooks/destilacao/04_byol.ipynb
+              hidden: true
+            - file: notebooks/destilacao/05_dino.ipynb
+              hidden: true
         - file: Aprendizagem_Joint_Embedding.ipynb
         - file: Aprendizagem_Multitarefas.ipynb
         - file: Modelos_Multimodais.ipynb
