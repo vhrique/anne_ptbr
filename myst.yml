@@ -32,7 +32,8 @@ project:
             - file: 04b_Transformers.ipynb
         - file: 03_Treinamento.md
           children:
-            - file: Otimizacao_Redes_Neurais.ipynb
+            - file: Otimizacao.md
+            - file: Learning_Rate_Schedules.md
             - file: Generalizacao.md
             - file: Normalizacao.md
             - file: Regularizacao.md
@@ -78,7 +79,20 @@ project:
         - file: 04b_Transformers.ipynb
     - file: 03_Treinamento.md
       children:
-        - file: Otimizacao_Redes_Neurais.ipynb
+        - file: Otimizacao.md
+          children:
+            - file: notebooks/otimizacao/01_trajetorias.ipynb
+              hidden: true
+            - file: notebooks/otimizacao/02_muon.ipynb
+              hidden: true
+            - file: notebooks/otimizacao/03_otimizadores_cifar.ipynb
+              hidden: true
+            - file: notebooks/otimizacao/04_gpt_muon.ipynb
+              hidden: true
+        - file: Learning_Rate_Schedules.md
+          children:
+            - file: notebooks/otimizacao/05_schedules.ipynb
+              hidden: true
         - file: Generalizacao.md
           children:
             # Notebooks pequenos: ocultos no menu, servem de fonte para os {embed} da página
