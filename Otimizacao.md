@@ -224,24 +224,6 @@ Os resultados deste experimento serão adicionados depois do treino na GPU.
 O notebook faz a busca da taxa de aprendizado, treina os quatro otimizadores com 3 sementes e mede o tempo de cada época.
 :::
 
-(otm-gpt)=
-### Muon num Transformer
-
-Nos Transformers, quase todos os parâmetros estão nas matrizes das camadas de atenção e das camadas densas, que é onde o Muon age. Para ver esse caso, treinamos um GPT pequeno de caracteres (6 blocos, dimensão 384, cerca de 11 milhões de parâmetros) no texto *Tiny Shakespeare*. Comparamos o AdamW com duas versões do Muon: uma com a escala compatível com o AdamW, que usa a mesma taxa e o mesmo *weight decay*, e outra com a escala original:
-
-```{embed} #otm-gpt-otimizadores
-```
-
-:::{note} Em construção
-Os resultados deste experimento serão adicionados depois do treino na GPU.
-:::
-
-:::{tip} Notebook desta seção
-[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_gpt_muon.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_gpt_muon.ipynb)
-
-O notebook baixa o texto, treina o GPT com as três configurações e 3 sementes e compara a perda por passo e por tempo.
-:::
-
 ## Outros otimizadores
 
 Há muitas outras variações. Três delas aparecem com frequência:

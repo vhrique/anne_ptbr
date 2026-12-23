@@ -87,11 +87,9 @@ project:
               hidden: true
             - file: notebooks/otimizacao/03_otimizadores_cifar.ipynb
               hidden: true
-            - file: notebooks/otimizacao/04_gpt_muon.ipynb
-              hidden: true
         - file: Learning_Rate_Schedules.md
           children:
-            - file: notebooks/otimizacao/05_schedules.ipynb
+            - file: notebooks/otimizacao/04_schedules.ipynb
               hidden: true
         - file: Generalizacao.md
           children:

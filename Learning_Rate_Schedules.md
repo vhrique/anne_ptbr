@@ -82,7 +82,7 @@ Os resultados deste experimento serão adicionados depois do treino na GPU.
 :::
 
 :::{tip} Notebook desta seção
-[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/05_schedules.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/05_schedules.ipynb)
+[Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_schedules.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_schedules.ipynb)
 
 O notebook cria os *schedules* com o PyTorch, gera a figura das formas e treina a CNN com cada um deles.
 :::
