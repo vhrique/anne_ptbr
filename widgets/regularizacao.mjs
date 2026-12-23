@@ -238,6 +238,11 @@ function widgetCurvas(model, el) {
       if (logX) {
         marcas = [];
         for (let d = 10 ** Math.ceil(Math.log10(epocas[0])); d <= epocas.at(-1); d *= 10) marcas.push(d);
+      } else if (epocas.at(-1) > 500) {
+        // Eixo em passos de treino: no máximo 7 marcas em valores redondos
+        const passo = [100, 200, 500, 1000, 2000, 5000, 10000].find((p) => epocas.at(-1) / p <= 7) ?? 20000;
+        marcas = [];
+        for (let e = passo; e <= epocas.at(-1); e += passo) marcas.push(e);
       } else {
         const passo = epocas.length > 40 ? 10 : 5;
         marcas = epocas.filter((e) => e === 1 || e % passo === 0);
