@@ -30,6 +30,8 @@ anne_ptbr/
 │   ├── 06_Topicos.md            # Chapter header: Special Topics
 │   ├── 07_Conteudos.md          # Chapter header: Additional Content
 │   ├── Generalizacao.md         # Training: overfitting, shortcut learning, grokking
+│   ├── Otimizacao.md            # Training: optimizers (SGD, Momentum, Adam, AdamW, Muon)
+│   ├── Learning_Rate_Schedules.md # Training: learning rate schedules (warmup, cosine, WSD)
 │   ├── Normalizacao.md          # Training: normalization layers
 │   ├── Regularizacao.md         # Training: model regularization (L1/L2, dropout, weight averaging)
 │   ├── Regularizacao_Dados.md   # Training: data regularization (more data, augmentation, label smoothing)
@@ -44,8 +46,7 @@ anne_ptbr/
 │   ├── 03_Redes_Neurais_Convolucionais.ipynb
 │   ├── 04a_Redes_Neurais_Recorrentes.ipynb
 │   ├── 04b_Transformers.ipynb
-│   ├── Otimizacao_Redes_Neurais.ipynb            # 3. Treinamento
-│   ├── Receita_Treino_ANN.ipynb
+│   ├── Receita_Treino_ANN.ipynb                  # 3. Treinamento
 │   ├── 05a_Aprendizagem_de_Metricas.ipynb        # 4. Paradigmas Avançados
 │   ├── 05c_Aprendizagem_Nao_Supervisionada.ipynb
 │   ├── 05b_Aprendizagem_Auto_Supervisionado.ipynb
@@ -173,6 +174,8 @@ Notebooks use Portuguese throughout. Code comments and variable names may be in 
 ## Novo formato de capítulo (Generalização, Normalização e Regularização)
 
 Desde dezembro de 2026, as páginas `Generalizacao.md`, `Normalizacao.md`, `Regularizacao.md` e `Regularizacao_Dados.md` usam um formato novo, que será levado aos outros capítulos. As quatro nasceram de um só capítulo e, por isso, compartilham `notebooks/regularizacao/`, `data/resultados/regularizacao/`, `figures/regularizacao/`, `widgets/regularizacao.mjs` e os rótulos `reg-`:
+
+Os capítulos `Otimizacao.md` e `Learning_Rate_Schedules.md` usam o mesmo formato e compartilham `notebooks/otimizacao/`, `data/resultados/otimizacao/`, `figures/otimizacao/`, `widgets/otimizacao.mjs` e os rótulos `otm-` (Otimização) e `lrs-` (Learning Rate Schedules).
 
 O capítulo `Destilacao.md` usa o mesmo formato, com `notebooks/destilacao/`, `data/resultados/destilacao/`, `figures/destilacao/`, `widgets/destilacao.mjs` e os rótulos `dest-`. As curvas de treino reutilizam o tipo `curvas` de `widgets/regularizacao.mjs`.
 
