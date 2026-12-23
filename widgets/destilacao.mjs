@@ -9,6 +9,7 @@
 // Tipos:
 //   "temperatura"   soft labels de um professor real para uma imagem e uma temperatura escolhidas
 //   "ema"           um peso do aluno (com ruído) e o mesmo peso do professor, para um valor de β
+//   "kl"            um aluno com um só pico imita um professor com dois, com KL direta ou reversa
 //
 // As curvas de treino usam o tipo "curvas" de regularizacao.mjs. O MyST copia cada módulo
 // separadamente, sem resolver imports relativos: por isso, os utilitários estão repetidos aqui.
@@ -233,11 +234,94 @@ function widgetEma(model, el) {
   return parar;
 }
 
+// ------------------------------------------------------------------ widget: kl
+
+const DESVIO_PROF = 0.6, PESO_ESQ = 0.6;     // dois picos: 60% da massa à esquerda e 40% à direita
+const gaussiana = (x, m, d) => Math.exp(-0.5 * ((x - m) / d) ** 2) / (d * Math.sqrt(2 * Math.PI));
+const densidadeProf = (x, dist) =>
+  PESO_ESQ * gaussiana(x, -dist / 2, DESVIO_PROF) + (1 - PESO_ESQ) * gaussiana(x, dist / 2, DESVIO_PROF);
+
+// Integral de p log(p / q) em uma grade de pontos
+function klNumerica(p, q, passo) {
+  let soma = 0;
+  for (let i = 0; i < p.length; i++) if (p[i] > 1e-300) soma += p[i] * (Math.log(p[i]) - Math.log(Math.max(q[i], 1e-300)));
+  return Math.max(0, soma * passo);
+}
+
+// Melhor aluno gaussiano. A KL direta tem solução exata: a média e o desvio do professor.
+// Para a KL reversa, testamos uma grade de médias e desvios.
+function melhorAluno(modo, dist, xs, passo) {
+  const p = xs.map((x) => densidadeProf(x, dist));
+  if (modo === "direta") {
+    const media = (1 - 2 * PESO_ESQ) * dist / 2;
+    return [media, Math.sqrt(DESVIO_PROF ** 2 + PESO_ESQ * (1 - PESO_ESQ) * dist ** 2)];
+  }
+  let melhor = [Infinity, 0, 1];
+  for (let m = -dist / 2 - 0.2; m <= dist / 2 + 0.2; m += 0.05) {
+    for (let d = 0.4; d <= 3; d += 0.05) {
+      const kl = klNumerica(xs.map((x) => gaussiana(x, m, d)), p, passo);
+      if (kl < melhor[0]) melhor = [kl, m, d];
+    }
+  }
+  return melhor.slice(1);
+}
+
+function widgetKl(model, el) {
+  const [raiz, parar] = criarRaiz(model, el);
+  let modo = model.get("modo") ?? "direta";
+  let dist = model.get("distancia") ?? 4;
+  const LIM = 7, N = 281, passo = (2 * LIM) / (N - 1);
+  const xs = Array.from({ length: N }, (_, i) => -LIM + i * passo);
+
+  const botoes = [["direta", "KL direta"], ["reversa", "KL reversa"]].map(([valor, texto]) => {
+    const b = h("button", { type: "button", texto, onclick: () => { modo = valor; desenhar(); } });
+    b.dataset.modo = valor;
+    return b;
+  });
+  raiz.append(h("div", { class: "controles" },
+    h("div", { class: "grupo", role: "group", "aria-label": "Divergência" }, ...botoes),
+    faixaDeValores("Distância entre os picos", [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6], dist, (v) => num(v, 1), (v) => { dist = v; desenhar(); })));
+
+  const W = 680, H = 250, M = { t: 24, r: 12, b: 24, l: 12 };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const nota = h("div", { class: "nota" });
+  raiz.append(svg, nota);
+  const X = (v) => M.l + ((v + LIM) / (2 * LIM)) * (W - M.l - M.r);
+  const Y = (v) => H - M.b - (v / 0.7) * (H - M.t - M.b);
+  const linha = (vs) => vs.map((v, i) => `${i ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+
+  function desenhar() {
+    botoes.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === modo)));
+    const [media, desvio] = melhorAluno(modo, dist, xs, passo);
+    const p = xs.map((x) => densidadeProf(x, dist));
+    const q = xs.map((x) => gaussiana(x, media, desvio));
+    svg.replaceChildren();
+    svg.append(s("line", { x1: M.l, x2: W - M.r, y1: Y(0), y2: Y(0), stroke: "var(--grade)" }));
+    svg.append(s("path", { d: `${linha(p)}L${X(LIM)},${Y(0)}L${X(-LIM)},${Y(0)}Z`, fill: "var(--serie-1)", opacity: 0.18 }));
+    svg.append(s("path", { d: linha(p), fill: "none", stroke: "var(--serie-1)", "stroke-width": 2 }));
+    svg.append(s("path", { d: linha(q), fill: "none", stroke: "var(--serie-2)", "stroke-width": 2.5 }));
+    [["Professor", "var(--serie-1)"], ["Melhor aluno", "var(--serie-2)"]].forEach(([nome, cor], i) => {
+      svg.append(s("rect", { x: M.l + 8 + i * 90, y: 6, width: 14, height: 4, fill: cor }));
+      svg.append(s("text", { x: M.l + 27 + i * 90, y: 12, texto: nome }));
+    });
+    svg.setAttribute("aria-label", `Professor com dois picos e o melhor aluno com a KL ${modo}`);
+    const texto = dist <= 3
+      ? "Os picos estão próximos, e as duas divergências dão alunos parecidos."
+      : modo === "direta"
+        ? "O aluno cobre os dois picos e dá probabilidade à região entre eles, onde o professor quase não tem."
+        : "O aluno fica no pico maior e ignora o outro.";
+    nota.textContent = `${texto} KL direta: ${num(klNumerica(p, q, passo), 2)}. KL reversa: ${num(klNumerica(q, p, passo), 2)}.`;
+  }
+  desenhar();
+  return parar;
+}
+
 export default {
   render({ model, el }) {
     const tipo = model.get("tipo");
     if (tipo === "temperatura") return widgetTemperatura(model, el);
     if (tipo === "ema") return widgetEma(model, el);
+    if (tipo === "kl") return widgetKl(model, el);
     el.textContent = `Widget desconhecido: ${tipo}`;
   },
 };
