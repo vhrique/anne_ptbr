@@ -41,7 +41,7 @@ O material da disciplina se encontra no seguinte livro: [Engenharia de Redes Neu
   - [Fundamentos de Aprendizagem](https://vhrique.github.io/anne_ptbr/01a_Fundamentos_Aprendizagem.html)
   - [Representação de Redes Neurais Artificiais](https://vhrique.github.io/anne_ptbr/01b_Representacao_Redes_Neurais_Artificiais.html)
 - Aula 02:
-  - [Algoritmos de Otimização](https://vhrique.github.io/anne_ptbr/02b_Otimizacao_Redes_Neurais.html)
+  - [Algoritmos de Otimização](https://vhrique.github.io/anne_ptbr/otimizacao)
   - [Funções de Perda](https://vhrique.github.io/anne_ptbr/02a_Funcoes_Perda_Redes_Neurais.html)
 - Aula 03:
   - [Redes Neurais Convolucionais](https://vhrique.github.io/anne_ptbr/03_Redes_Neurais_Convolucionais.html)
