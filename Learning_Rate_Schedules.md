@@ -77,14 +77,37 @@ Um erro comum é misturar a unidade de tempo. Na função acima, os números de 
 
 Para comparar os *schedules*, treinamos a CNN do [experimento de Otimização](#otm-comparacao) no CIFAR-10 completo, com AdamW e $\eta_\text{max} = 2 \cdot 10^{-3}$, por 30 épocas e com 3 sementes, com cada um dos cinco *schedules* acima.
 
-:::{note} Em construção
-Os resultados deste experimento serão adicionados depois do treino na GPU.
+As curvas abaixo mostram quatro dos cinco *schedules*. Na versão on-line, você pode desmarcar configurações para comparar duas de cada vez.
+
+:::{anywidget} ./widgets/regularizacao.mjs
+:css: ./widgets/estilo.css
+{"tipo": "curvas", "dados": "data/resultados/otimizacao/schedules.json", "metrica": "acc", "series": ["Constante", "Step decay", "Warmup + cosseno", "Warmup-stable-decay"], "titulo": "Efeito do schedule (AdamW, CIFAR-10 completo)"}
 :::
+
+:::{figure} figures/otimizacao/schedules_curvas.png
+:class: hidden
+:width: 100%
+Perda de validação (esquerda) e acurácia de treino e de validação (direita) da CNN treinada com AdamW e cinco *schedules*. Média de 3 sementes.
+:::
+
+| Schedule | Treino | Validação | Perda de val. |
+|---|---|---|---|
+| Constante | 96,1% | 88,0% ± 1,1 | 0,374 |
+| Step decay | 98,7% | 91,3% ± 0,2 | 0,264 |
+| Cosseno | 99,7% | 91,5% ± 0,1 | 0,260 |
+| Warmup + cosseno | 99,7% | 91,6% ± 0,2 | 0,255 |
+| Warmup-stable-decay | 99,7% | **91,7% ± 0,1** | **0,252** |
+
+Os resultados (média e desvio padrão de 3 sementes, no fim do treino) mostram:
+
+- **Diminuir a taxa é o que mais importa.** Todos os *schedules* com decaimento terminam entre 91,3% e 91,7% de validação. Com a taxa constante, a validação fica em 88,0%, com uma variação grande entre as sementes, e a perda de validação fica oscilando entre 0,33 e 0,38 nas últimas 15 épocas, sem melhorar.
+- **O ganho aparece na fase de decaimento.** No *step decay*, a acurácia de validação sobe de 87% para 91% logo depois da primeira queda da taxa, na época 16. No *warmup-stable-decay*, a validação fica perto da taxa constante até a época 24 (cerca de 87% a 89%) e sobe para 91,7% nas últimas 6 épocas, quando a taxa desce.
+- **Entre os *schedules* com decaimento, não há um vencedor claro.** A diferença entre o cosseno, o *warmup* + cosseno e o *warmup-stable-decay* é de 0,2 ponto, perto da variação entre as sementes. O *warmup* também não fez diferença neste modelo: a CNN tem BatchNorm, o lote é pequeno e a taxa não é alta. O *warmup* é mais importante em Transformers, com lotes grandes e com taxas altas.
 
 :::{tip} Notebook desta seção
 [Abrir no Colab](https://colab.research.google.com/github/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_schedules.ipynb) · [Ver no GitHub](https://github.com/vhrique/anne_ptbr/blob/main/notebooks/otimizacao/04_schedules.ipynb)
 
-O notebook cria os *schedules* com o PyTorch, gera a figura das formas e treina a CNN com cada um deles.
+O notebook cria os *schedules* com o PyTorch, gera a figura das formas e treina a CNN com cada um deles. Numa GPU T4 do Colab, ele levou cerca de 3 horas.
 :::
 
 ## Recomendações práticas
